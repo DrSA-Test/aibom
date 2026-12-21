@@ -1,0 +1,1777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIBOM defence exercise: a SOC assistant and its bill of materials</title>
+<meta name="description" content="Assemble a three-agent SOC assistant, generate its CycloneDX AI bill of materials, find the planted supply-chain weaknesses against the clock, then watch the build go live.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F7F9FB'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%2318214D' stroke-width='3'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-8' fill='none' stroke='%23B4174B' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#E6ECF2; --sheet:#F7F9FB; --ink:#18214D; --ink-2:#47527F;
+  --rule:#8E9AC0; --rule-soft:#CBD3E6; --hover:#E9EEF7;
+  --flag:#BE123C; --flag-soft:#FFE4E6; --flag-lit:#FB7185;
+  --clear:#166534; --clear-soft:#DCFCE7; --clear-lit:#4ADE80;
+  --warn-soft:#FEF9C3; --warn-lit:#FACC15;
+  --model:#A21CAF; --model-soft:#FAE8FF; --model-lit:#F0ABFC;
+  --dataset:#0F766E; --dataset-soft:#CCFBF1; --dataset-lit:#5EEAD4;
+  --tool:#B45309; --tool-soft:#FFEDD5; --tool-lit:#FDBA74;
+  --agent:#1D4ED8; --agent-soft:#DBEAFE; --agent-lit:#93C5FD;
+  --scope:#0E1433; --scope-rule:#2B356B; --scope-text:#C3CAE8;
+  --display:"DIN Alternate",Bahnschrift,"Roboto Condensed","Arial Narrow","Liberation Sans Narrow",sans-serif;
+  --text:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --value:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",Menlo,monospace;
+}
+/* One colour per kind of part, used the same way on every sheet. */
+.k-model{--k:var(--model);--k-soft:var(--model-soft);--k-lit:var(--model-lit)}
+.k-dataset{--k:var(--dataset);--k-soft:var(--dataset-soft);--k-lit:var(--dataset-lit)}
+.k-tool{--k:var(--tool);--k-soft:var(--tool-soft);--k-lit:var(--tool-lit)}
+.k-agent{--k:var(--agent);--k-soft:var(--agent-soft);--k-lit:var(--agent-lit)}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--text)}
+h1,h2,h3,p,ul,ol,dl,dd,figure,fieldset,table{margin:0;padding:0}
+ul,ol{list-style:none}
+fieldset{border:0;min-width:0}
+a{color:inherit;text-underline-offset:2px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:8px 12px;z-index:9}
+.skip:focus{left:8px;top:8px}
+
+/* The page is one drawing sheet: a ruled frame with the title block docked at its foot. */
+.drawing{max-width:1340px;min-height:calc(100vh - 28px);margin:14px auto;background:var(--sheet);
+  border:1.5px solid var(--ink);outline:1px solid var(--ink);outline-offset:4px;display:flex;flex-direction:column}
+main{flex:1;padding:26px 32px 22px;outline:none}
+.val{font-family:var(--value);font-size:.87em;overflow-wrap:anywhere}
+
+h1{font:700 32px/1.1 var(--display);letter-spacing:-.005em}
+h2{font:700 20px/1.2 var(--display)}
+h3{font:700 15px/1.25 var(--display);letter-spacing:.01em}
+.standfirst{font-size:17px;line-height:1.5;max-width:66ch;margin-top:12px}
+.note{color:var(--ink-2);font-size:13.5px;max-width:78ch}
+
+.btn{font:700 16px/1 var(--display);letter-spacing:.01em;padding:12px 18px;border:1.5px solid var(--ink);
+  background:var(--sheet);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.primary:hover{background:#0C1335}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled:hover{background:var(--sheet)} .btn.primary:disabled:hover{background:var(--ink)}
+.btn.small{font-size:14px;padding:9px 12px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px}
+
+.bal{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;border:1.5px solid var(--ink);border-radius:50%;
+  background:var(--sheet);font:700 13px/1 var(--display)}
+.bal[class*="k-"]{background:var(--k);border-color:var(--k);color:#fff}
+
+.stamp{display:inline-block;font:700 12.5px/1 var(--display);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;
+  padding:4px 7px 3px;border:2px solid currentColor;border-radius:3px;transform:rotate(-3deg)}
+.stamp.flag{color:var(--flag)} .stamp.ok{color:var(--clear)} .stamp.quiet{color:var(--ink-2);border-width:1.5px;transform:none}
+.stamp.big{font-size:21px;padding:9px 14px 7px;border-width:3px;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.5px currentColor}
+@keyframes thunk{from{transform:rotate(-3deg) scale(1.4);opacity:0}to{transform:rotate(-3deg) scale(1);opacity:1}}
+@keyframes pop{from{opacity:0;transform:translateY(7px) scale(.92)}to{opacity:1;transform:none}}
+.stamp.fresh{animation:thunk .16s cubic-bezier(.2,.9,.3,1)}
+
+/* Title block */
+.titleblock{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;
+  border-top:1.5px solid var(--ink);background:var(--sheet)}
+.titleblock>div{padding:8px 16px 9px;border-left:1px solid var(--ink);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.titleblock>div:first-child{border-left:0}
+.tb-l{font-size:12px;line-height:1.3;color:var(--ink-2)}
+.tb-v{font:700 17px/1.25 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-clock .tb-v{font-size:30px;line-height:1;font-variant-numeric:tabular-nums;min-width:4.2ch}
+.tb-clock.low .tb-v{color:var(--flag)}
+.titleblock>div.tb-act{flex-direction:row;align-items:center;gap:8px;padding:8px 12px}
+.tb-keys{font-size:12.5px;color:var(--ink-2);white-space:normal}
+kbd{font:700 12px/1 var(--display);border:1px solid var(--ink-2);border-bottom-width:2px;padding:1px 5px;border-radius:3px;color:var(--ink);background:var(--sheet)}
+.key{display:flex;gap:12px;margin-top:2px}
+.key span{display:inline-flex;align-items:center;gap:5px;font:700 14px/1.25 var(--display);color:var(--k)}
+.key i{width:11px;height:11px;background:var(--k)}
+.pips{display:flex;gap:4px;margin-top:5px}
+.pip{width:11px;height:11px;border:1.5px solid var(--ink-2)}
+.pip.clear{background:var(--clear);border-color:var(--clear);border-radius:50%}
+.pip.flag{background:var(--flag);border-color:var(--flag)}
+
+/* The live view of the system: a dark scope set into the sheet. */
+.scope{margin:0;background:var(--scope);border:1px solid var(--ink)}
+.scope svg{display:block;width:100%;height:auto}
+.scope figcaption{display:flex;gap:18px;justify-content:space-between;align-items:center;border-top:1px solid var(--scope-rule);
+  padding:8px 14px;font-size:13px;line-height:1.4;color:var(--scope-text)}
+svg .n-col{font:700 13px var(--display);fill:var(--k-lit)}
+svg .n-box{fill:var(--k-lit);fill-opacity:.11;stroke:var(--k-lit);stroke-width:1.4}
+svg .n-role{font:700 14.5px var(--display);fill:#fff}
+svg .n-name{font:11.5px var(--value);fill:var(--k-lit)}
+svg .n-hint{font:12.5px var(--text);fill:var(--scope-text)}
+svg .n-bal{fill:var(--k-lit)}
+svg .n-num{font:700 11.5px var(--display);fill:var(--scope);text-anchor:middle}
+svg .edge{fill:none;stroke:#3A4580;stroke-width:1.3}
+svg .edge.on{stroke:#7B88C6}
+svg .edge.hot{stroke:var(--flag-lit);stroke-width:2.4}
+svg .node.open .n-box{stroke:#5F6CA8;stroke-dasharray:5 4;fill-opacity:0}
+svg .node.open .n-role{fill:#AEB7DC}
+svg .node.open .n-bal{fill:#5F6CA8}
+svg .n-pill{display:none}
+svg .node.tagged .n-pill{display:inline}
+svg .n-pill rect{fill:var(--scope);stroke:currentColor;stroke-width:1.4}
+svg .n-pill text{font:700 10.5px var(--display);letter-spacing:.06em;fill:currentColor;text-anchor:middle}
+svg .node.origin .n-box{stroke-width:3.2}
+svg .node.held .n-box{stroke:var(--clear-lit);fill:var(--clear-lit);fill-opacity:.16}
+svg .node.held .n-pill{color:var(--clear-lit)}
+svg .node.needless .n-box{stroke:var(--warn-lit);stroke-dasharray:4 3}
+svg .node.needless .n-pill{color:var(--warn-lit)}
+svg .node.exposed .n-box{stroke:var(--flag-lit);fill:var(--flag-lit);fill-opacity:.22;stroke-dasharray:none}
+svg .node.exposed .n-pill{color:var(--flag-lit)}
+svg.quiet .packets .amb{opacity:.28}
+
+/* Sheet 1 */
+.hero{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:34px;align-items:end}
+.brief h1{font-size:clamp(34px,3.7vw,50px);line-height:1.02}
+.brief .standfirst{font-size:16px}
+.brief .actions{margin-top:14px}
+.trio{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:0;margin-top:18px;border-top:1.5px solid var(--ink)}
+.trio>div{padding:14px 22px 0 0}
+.trio>div+div{padding-left:22px;border-left:1px solid var(--rule)}
+.trio h2{margin-bottom:6px}
+.trio li{margin-top:7px;padding-left:14px;position:relative;font-size:14px;line-height:1.45}
+.trio li::before{content:"";position:absolute;left:0;top:.62em;width:7px;height:1.5px;background:var(--ink)}
+.trio p{font-size:14.5px}
+
+/* Sheet 2 */
+.band{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);margin-top:18px;border:1px solid var(--ink);background:#fff}
+.band .scope{border:0;border-right:1px solid var(--ink)}
+.setup{display:grid;align-content:start}
+.setup>div{padding:12px 16px}
+.setup>div+div{border-top:1px solid var(--rule)}
+.setup h2{font-size:15px;letter-spacing:.01em;margin-bottom:6px}
+.mins{display:flex;gap:6px;max-width:280px}
+.mins label{flex:1;border:1.5px solid var(--ink);text-align:center;padding:6px 0;font:700 16px var(--display);cursor:pointer;position:relative}
+.mins input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.mins label.is-on{background:var(--ink);color:#fff}
+.mins label:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.code-in{width:100%;max-width:280px;font:600 17px var(--value);letter-spacing:.12em;text-transform:uppercase;padding:6px 8px;border:1.5px solid var(--ink);background:#fff;color:var(--ink)}
+.code-in::placeholder{letter-spacing:0;text-transform:none;font:13px var(--text);color:var(--ink-2)}
+.setup .note{font-size:12.5px;margin-top:6px}
+.chooser{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;margin-top:20px;align-items:start}
+.kind{border-top:3px solid var(--k);padding:9px 0 4px}
+.kind+.kind{margin-top:14px}
+.kind>h2{display:flex;gap:10px;align-items:baseline;color:var(--k)}
+.kind>h2 small{font:13px var(--text);color:var(--ink-2)}
+.slot{margin-top:10px}
+.slot legend{display:flex;gap:8px;align-items:center;padding:0;width:100%}
+.slot-role{font:700 15px var(--display)}
+.slot-does{font-size:13px;color:var(--ink-2)}
+.opts{display:grid;grid-template-columns:1fr 1fr;margin:6px 0 0 34px;border:1px solid var(--rule);background:#fff}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:1px 9px;align-content:start;padding:8px 10px;cursor:pointer}
+.opt+.opt{border-left:1px solid var(--rule)}
+.opt input{grid-row:1/4;margin:3px 0 0;accent-color:var(--k);width:16px;height:16px}
+.opt-name{font:600 12.5px/1.35 var(--value);overflow-wrap:anywhere}
+.opt-note{font-size:13px;line-height:1.35}
+.opt-meta{font-size:12.5px;line-height:1.35;color:var(--ink-2)}
+.opt:hover{background:var(--hover)}
+.opt.is-on{background:var(--k-soft);box-shadow:inset 4px 0 0 var(--k)}
+.opt:focus-within{outline:3px solid var(--ink);outline-offset:-3px}
+
+/* Sheet 3 */
+.manifest{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.manifest li{display:flex;align-items:center;gap:7px;padding:3px 10px 3px 3px;background:var(--k-soft);border:1px solid var(--k);
+  font:700 13.5px/1.2 var(--display);animation:pop .3s both}
+.manifest .bal{width:22px;height:22px;font-size:11.5px}
+.ready{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0;margin-top:18px;border-top:1.5px solid var(--ink)}
+.ready>section{padding:14px 24px 0 0}
+.ready>section+section{padding-left:24px;border-left:1px solid var(--rule)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin-top:10px;font-size:14px}
+.facts dt{color:var(--ink-2)}
+.rules li{margin-top:9px;padding-left:16px;position:relative;font-size:14.5px;max-width:64ch}
+.rules li::before{content:"";position:absolute;left:0;top:.66em;width:8px;height:1.5px;background:var(--ink)}
+pre.json{margin:10px 0 0;padding:10px 12px;border:1px solid var(--rule);background:#fff;font:12px/1.45 var(--value);overflow:auto;max-height:200px;white-space:pre}
+details{margin-top:18px;border:1px solid var(--rule)}
+details>summary{cursor:pointer;padding:9px 14px;font:700 15px var(--display)}
+details[open]>summary{border-bottom:1px solid var(--rule)}
+.t10{width:100%;border-collapse:collapse;font-size:13px}
+.t10 th,.t10 td{text-align:left;padding:5px 14px;border-top:1px solid var(--rule-soft);vertical-align:top}
+.t10 tr:first-child th{border-top:0}
+.t10 th{font:700 13px var(--display)}
+.cov{font:700 12.5px var(--display);white-space:nowrap}
+.cov.no{color:var(--flag)} .cov.part{color:var(--ink-2)} .cov.yes{color:var(--clear)}
+.limits{padding:4px 18px 14px}
+.limits li{margin-top:8px;padding-left:16px;position:relative;font-size:14px;max-width:92ch}
+.limits li::before{content:"";position:absolute;left:0;top:.66em;width:8px;height:1.5px;background:var(--ink)}
+
+/* Sheet 4 */
+main[data-stage="review"]{padding-top:16px;padding-bottom:16px}
+.review{display:grid;grid-template-columns:266px minmax(0,1fr) 238px;border:1px solid var(--ink);background:#fff}
+.timebar{grid-column:1/-1;height:8px;background:var(--rule-soft);border-bottom:1px solid var(--ink)}
+.timebar i{display:block;height:100%;background:var(--clear);transition:width .25s linear}
+.timebar.mid i{background:var(--warn-lit)}
+.timebar.low i{background:var(--flag)}
+.partsnav{border-right:1px solid var(--ink);background:var(--sheet);padding-bottom:6px}
+.partsnav h2{padding:7px 12px 2px;color:var(--k);font-size:13.5px;letter-spacing:.01em}
+.part{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;width:100%;text-align:left;
+  padding:4px 10px 4px 8px;border:0;border-left:4px solid transparent;background:none;cursor:pointer}
+.part:hover{background:var(--hover)}
+.part[aria-current="true"]{background:var(--k-soft);border-left-color:var(--k)}
+.part-role{display:block;font:700 14px/1.2 var(--display)}
+.part-name{display:block;font:11.5px/1.3 var(--value);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.part .stamp{font-size:10.5px;padding:3px 5px 2px;border-width:1.5px}
+.docket{padding:12px 18px 16px;min-width:0;border-top:5px solid var(--k);overflow:hidden}
+.docket-head{display:flex;gap:12px;align-items:flex-start;min-height:56px}
+.docket-head .bal{width:34px;height:34px;font-size:16px;margin-top:2px}
+.docket-head h2{font-size:24px;line-height:1.15;overflow-wrap:anywhere}
+.docket-head p{font-size:14px;color:var(--ink-2)}
+.docket-head .stamp{margin-left:auto;margin-top:4px;flex:none}
+.panes{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border:1px solid var(--ink)}
+.pane{min-width:0}
+.pane+.pane{border-left:1px solid var(--ink)}
+.pane h3{padding:6px 12px;border-bottom:1px solid var(--ink);background:var(--sheet)}
+.pane.said h3{background:var(--k-soft)}
+.pane dl{display:grid;grid-template-columns:minmax(104px,36%) minmax(0,1fr)}
+.pane dt,.pane dd{padding:5px 12px;border-top:1px solid var(--rule-soft);font-size:13.5px;line-height:1.4}
+.pane dt{color:var(--ink-2);padding-right:4px}
+.pane dl>dt:first-of-type,.pane dl>dt:first-of-type+dd{border-top:0}
+.risks{border-top:1px solid var(--rule-soft);padding:6px 12px 8px;font-size:13.5px}
+.risks span{color:var(--ink-2)}
+.risks li{padding-left:13px;position:relative;line-height:1.4;margin-top:2px}
+.risks li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:1.5px;background:var(--ink)}
+.rawjson{margin-top:10px}
+.rawjson pre.json{margin:0;border:0;max-height:240px}
+.call{border-left:1px solid var(--ink);background:var(--sheet);padding:12px 12px 14px;min-width:0}
+.call h3{font-size:16px;margin-bottom:8px}
+.calls{display:grid;gap:5px}
+.cbtn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-content:start;text-align:left;padding:6px 9px 7px;border:1.5px solid var(--ink);background:#fff;cursor:pointer}
+.cbtn kbd{grid-row:1/3;align-self:start;margin-top:2px}
+.cbtn b{font:700 14.5px/1.2 var(--display)}
+.cbtn span{font-size:12px;line-height:1.3;color:var(--ink-2)}
+.cbtn:hover{background:var(--flag-soft)}
+.cbtn.ok{border-color:var(--clear);margin-bottom:6px} .cbtn.ok b{color:var(--clear)}
+.cbtn.ok:hover{background:var(--clear-soft)}
+.cbtn[aria-pressed="true"]{background:var(--flag);border-color:var(--flag);color:#fff}
+.cbtn.ok[aria-pressed="true"]{background:var(--clear);border-color:var(--clear)}
+.cbtn[aria-pressed="true"] b,.cbtn[aria-pressed="true"] span{color:#fff}
+.cbtn[aria-pressed="true"] kbd{color:#fff;border-color:#fff;background:transparent}
+
+/* Sheet 5 */
+.replay{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);margin-top:16px;border:1px solid var(--ink);background:#fff}
+.replay .scope{border:0;border-right:1px solid var(--ink);display:flex;flex-direction:column}
+.replay .scope figcaption{flex:1;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;min-height:118px;
+  padding:12px 16px 14px;font-size:16px;color:#fff}
+.rcount{display:flex;flex-direction:column}
+.rcount .tb-l{color:var(--scope-text)}
+.rcount .tb-v{font-size:36px;line-height:1.05;color:var(--clear-lit)}
+.rcount.hit .tb-v{color:var(--flag-lit)}
+.rside{min-width:0;background:var(--sheet)}
+.rside h2{padding:9px 14px 8px;border-bottom:1px solid var(--ink);font-size:16px}
+.rlog li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;padding:7px 14px 8px;border-bottom:1px solid var(--rule-soft);animation:pop .25s both}
+.rlog li.held{background:var(--clear-soft)} .rlog li.live{background:var(--flag-soft)} .rlog li.needless{background:var(--warn-soft)}
+.rlog b{display:block;font:700 14px/1.2 var(--display)}
+.rlog .what{display:block;font-size:13px;line-height:1.35}
+
+/* Sheet 6 */
+main[data-stage="debrief"]{padding-top:16px;padding-bottom:14px}
+main[data-stage="debrief"] details{margin-top:12px}
+.dhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end}
+.dhead p{font-size:15.5px;margin-top:3px;max-width:64ch}
+.metrics{display:grid;grid-auto-flow:column;border:1.5px solid var(--ink);background:#fff}
+.metrics>div{display:flex;flex-direction:column;padding:6px 14px 7px;border-left:1px solid var(--rule)}
+.metrics>div:first-child{border-left:0;background:var(--ink);color:#fff}
+.metrics>div:first-child .tb-l{color:#D5DBF0}
+.metrics .tb-v{font-size:21px}
+.metrics>div.bad{background:var(--flag-soft)} .metrics>div.bad .tb-v{color:var(--flag)}
+.metrics>div.good{background:var(--clear-soft)} .metrics>div.good .tb-v{color:var(--clear)}
+.map{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px;border:1px solid var(--ink);background:#fff;font-size:12.5px;line-height:1.3}
+.map col.c1{width:15.5%}.map col.c2{width:19%}.map col.c3{width:9.5%}.map col.c4{width:25.5%}.map col.c5{width:30.5%}
+.map th{font:700 13.5px var(--display);text-align:left;padding:5px 7px;background:var(--sheet);border-bottom:1px solid var(--ink)}
+.map td{padding:4px 7px 5px;border-top:1px solid var(--rule-soft);vertical-align:top;overflow-wrap:anywhere}
+.map tr.o-found td{background:var(--clear-soft)}
+.map tr.o-missed td,.map tr.o-wrongtype td{background:var(--flag-soft)}
+.map tr.o-falsealarm td{background:var(--warn-soft)}
+.map small{display:block;font-size:11.5px;color:var(--ink-2)}
+.map .pt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center}
+.map .pt .bal{width:24px;height:24px;font-size:12px}
+.map .pt b{font:700 13.5px/1.2 var(--display);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map .pt .val{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map .none{color:var(--ink-2)}
+.map td.callcell{vertical-align:middle}
+.map .callcell .stamp{font-size:11.5px}
+.map .id{font:600 11px var(--value);white-space:nowrap}
+.dfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+
+@media (prefers-reduced-motion:reduce){
+  .stamp.fresh,.manifest li,.rlog li{animation:none}
+  .timebar i{transition:none}
+}
+@media (max-width:1100px){
+  .hero,.band,.chooser,.replay{grid-template-columns:1fr}
+  .replay .scope{border-right:0;border-bottom:1px solid var(--ink)}
+  .band .scope{border-right:0;border-bottom:1px solid var(--ink)}
+  .chooser>div+div{margin-top:14px}
+  .review{grid-template-columns:266px minmax(0,1fr)}
+  .call{grid-column:2;border-left:0;border-top:1px solid var(--ink)}
+  .calls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cbtn.ok{margin-bottom:0}
+  .dhead{grid-template-columns:1fr}.metrics{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
+  .metrics>div{border-top:1px solid var(--rule)}
+  .map-wrap{overflow-x:auto}.map{min-width:1100px}
+}
+@media (max-width:860px){
+  main,main[data-stage="review"],main[data-stage="debrief"]{padding:16px 14px}
+  .drawing{margin:6px;min-height:calc(100vh - 12px);outline:0}
+  .trio,.ready{grid-template-columns:1fr}
+  .trio>div+div,.ready>section+section{padding-left:0;border-left:0;border-top:1px solid var(--rule);margin-top:14px}
+  .trio>div,.ready>section{padding-right:0}
+  .opts{grid-template-columns:1fr;margin-left:0}.opt+.opt{border-left:0;border-top:1px solid var(--rule)}
+  .review{grid-template-columns:minmax(0,1fr)}
+  .call{grid-column:1}
+  .partsnav{border-right:0;border-bottom:1px solid var(--ink);display:flex;overflow-x:auto;padding:6px}
+  .partsnav h2,.part-text{display:none}.partsnav ol{display:flex}
+  .part{grid-template-columns:auto auto;padding:5px 6px;border-left:0;border-bottom:4px solid transparent;gap:4px}
+  .part[aria-current="true"]{border-bottom-color:var(--k)}
+  .part .stamp{font-size:0;padding:4px;border-radius:50%;background:currentColor;transform:none}
+  .panes{grid-template-columns:1fr}.pane+.pane{border-left:0;border-top:1px solid var(--ink)}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .scope figcaption{flex-wrap:wrap}
+  .titleblock{display:flex}
+  .titleblock>div{flex:0 0 auto;padding:7px 10px 8px}
+  .titleblock>div:first-child{flex:1 1 0}
+  .titleblock>div.tb-hide{display:none}
+  .titleblock>div.tb-first{border-left:0}
+  .titleblock>div.tb-act{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+  .titleblock .btn.small{font-size:13.5px;padding:8px 10px}
+  .tb-keys{display:none}
+  .docket{padding:12px}
+  .docket-head{flex-wrap:wrap}
+  .docket-head .stamp{margin-left:46px;font-size:16px;padding:6px 10px 5px}
+}
+@media print{
+  body{background:#fff}.drawing{margin:0;outline:0;min-height:0}
+  .titleblock{position:static}.actions,.dfoot,.skip,details{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#sheet">Skip to the exercise</a>
+<div class="drawing">
+  <main id="sheet" tabindex="-1"></main>
+  <footer class="titleblock" id="titleblock"></footer>
+</div>
+<div class="sr" id="live" aria-live="polite"></div>
+<noscript><p style="padding:24px">This exercise runs in the browser and needs JavaScript. It loads nothing from other sites.</p></noscript>
+
+<script>
+(function () {
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ *  Reference data
+ *  ATLAS names and IDs: MITRE ATLAS data release 2026.11 (atlas-data, dist/ATLAS-latest.yaml).
+ *  NIST sections: NIST AI 100-2 E2025 table of contents.
+ *  CERT-In domains: AI Security Auditing Guidelines v1.0 (4 Nov 2026), section 8.
+ * ------------------------------------------------------------------ */
+var APP = { name: 'aibom-defence-exercise', version: '2.0.0' };
+
+var ATLAS = {
+  'AML.T0010.002': 'Supply Chain Compromise: Data Repository',
+  'AML.T0010.003': 'Supply Chain Compromise: Model Repository',
+  'AML.T0010.005': 'Supply Chain Compromise: AI Agent Tool',
+  'AML.T0011.000': 'User Execution: Unsafe AI Artifacts',
+  'AML.T0018': 'Manipulate AI Model Artifact',
+  'AML.T0020': 'Training Data Poisoning',
+  'AML.T0035': 'AI Artifact Collection',
+  'AML.T0051': 'LLM Prompt Injection',
+  'AML.T0051.001': 'LLM Prompt Injection: Indirect',
+  'AML.T0053': 'AI Agent Tool Invocation',
+  'AML.T0059': 'Erode Dataset Integrity',
+  'AML.T0070': 'RAG Poisoning',
+  'AML.T0080': 'AI Agent Context Poisoning',
+  'AML.T0081': 'Modify AI Agent Configuration',
+  'AML.T0085.000': 'Data from AI Services: RAG Databases',
+  'AML.T0086': 'Exfiltration via AI Agent Tool Invocation',
+  'AML.T0099': 'AI Agent Tool Data Poisoning',
+  'AML.T0109': 'AI Supply Chain Rug Pull',
+  'AML.T0110': 'AI Agent Tool Poisoning',
+  'AML.T0137': 'Training Data Information from AI Models',
+  'AML.T0147.000': 'Poison AI Model: Training on Poisoned Data',
+  'AML.M0007': 'Sanitize Training Data',
+  'AML.M0008': 'Validate AI Model',
+  'AML.M0013': 'Code Signing',
+  'AML.M0014': 'Verify AI Artifacts',
+  'AML.M0016': 'Vulnerability Scanning',
+  'AML.M0020': 'Generative AI Guardrails',
+  'AML.M0023': 'Maintain an AI Bill of Materials',
+  'AML.M0025': 'Maintain AI Dataset Provenance',
+  'AML.M0028': 'Enforce Access Controls for AI Agent Tools',
+  'AML.M0029': 'Human In-the-Loop for AI Agent Actions',
+  'AML.M0030': 'Restrict AI Agent Tool Invocation on Untrusted Data',
+  'AML.M0033': 'Input and Output Validation for AI Agent Components',
+  'AML.M0037': 'AI Agent Authority Expansion Controls',
+  'AML.M0041': 'Privacy-Preserving AI Training and Inference'
+};
+var NIST = {
+  '2.1.3': 'Attacker capabilities: testing data control',
+  '2.3': 'Poisoning attacks',
+  '2.3.3': 'Backdoor poisoning',
+  '2.4': 'Privacy attacks',
+  '3.2': 'Supply chain attacks',
+  '3.2.1': 'Data poisoning attacks',
+  '3.2.2': 'Model poisoning attacks',
+  '3.3.2': 'Information extraction',
+  '3.4': 'Indirect prompt injection attacks',
+  '3.5': 'Security of agents'
+};
+var CERTIN = {
+  '8.2': 'Data Lifecycle, Quality and Privacy',
+  '8.3': 'Model Risk Management',
+  '8.6': 'Security, Adversarial Resilience and Incident Reporting',
+  '8.7': 'Continuous Monitoring, Drift Management and Validation',
+  '8.8': 'Human Oversight and Decision Accountability',
+  '8.9': 'Third-Party and AI Supply-Chain Assurance'
+};
+
+var TYPES = [
+  { key: 'integrity', short: 'integrity', name: 'Integrity not verified', cue: 'Digest missing or mismatched' },
+  { key: 'source', short: 'source',    name: 'Untrusted source',       cue: 'Mirror, fork or look-alike' },
+  { key: 'format', short: 'file format',    name: 'Unsafe file format',     cue: 'File can run code on load' },
+  { key: 'unpinned', short: 'version pin',  name: 'Version not pinned',     cue: 'Branch or newest release' },
+  { key: 'licence', short: 'licence',   name: 'Licence missing or wrong', cue: 'Not what the source states' },
+  { key: 'poison', short: 'tampering',    name: 'Poisoned or tampered data', cue: 'Unreviewed changes to data' },
+  { key: 'personal', short: 'personal data',  name: 'Undeclared personal data', cue: 'Present but not declared' },
+  { key: 'injection', short: 'injection', name: 'Open to injected instructions', cue: 'Untrusted text as instructions' },
+  { key: 'privilege', short: 'access', name: 'More access than declared', cue: 'Beyond what the AIBOM says' }
+];
+var TYPE = {}; TYPES.forEach(function (t) { TYPE[t.key] = t; });
+
+/* Threat and control for each weakness type: t = ATLAS technique, n = NIST section, c = ATLAS mitigation,
+   d = nearest CERT-In audit domain, act = the control in plain words. */
+var MAP = {
+  integrity: {
+    model:   { t: 'AML.T0018',     n: '3.2.2', c: 'AML.M0014', d: '8.9', act: 'Check digest and signature against the publisher before the file enters the registry.' },
+    dataset: { t: 'AML.T0010.002', n: '3.2.1', c: 'AML.M0014', d: '8.9', act: 'Check the snapshot digest against the owner\'s manifest at intake.' },
+    tool:    { t: 'AML.T0110',     n: '3.2',   c: 'AML.M0013', d: '8.9', act: 'Install only signed releases whose digest matches the publisher\'s.' }
+  },
+  source: {
+    model:   { t: 'AML.T0010.003', n: '3.2.2', c: 'AML.M0023', d: '8.9', act: 'Pull only from the publisher\'s own location and record that location in the AIBOM.' },
+    dataset: { t: 'AML.T0010.002', n: '3.2.1', c: 'AML.M0025', d: '8.9', act: 'Take data from its owner, not a copy, and keep the chain of custody.' },
+    tool:    { t: 'AML.T0010.005', n: '3.2',   c: 'AML.M0023', d: '8.9', act: 'Install from an allow-list of registries and publishers.' }
+  },
+  format:   { model: { t: 'AML.T0011.000', n: '3.2', c: 'AML.M0016', d: '8.9', act: 'Load safetensors only; scan and refuse pickle files.' } },
+  unpinned: {
+    model:   { t: 'AML.T0109', n: '3.2', c: 'AML.M0023', d: '8.9', act: 'Pin the exact commit and digest; review every change of pin.' },
+    dataset: { t: 'AML.T0109', n: '3.2', c: 'AML.M0023', d: '8.9', act: 'Pin the snapshot; a new snapshot is a reviewed change.' },
+    tool:    { t: 'AML.T0109', n: '3.2', c: 'AML.M0023', d: '8.9', act: 'Pin the release in a lock file with its digest.' },
+    agent:   { t: 'AML.T0081', n: '3.5', c: 'AML.M0023', d: '8.7', act: 'Deploy prompts and config from a tagged, reviewed release.' }
+  },
+  licence:  { any: { t: null, n: null, c: null, d: '8.9', act: 'Record the licence the source states and review its terms before use.' } },
+  poison: {
+    D1: { t: 'AML.T0020', n: '2.3',   c: 'AML.M0007', d: '8.2', act: 'Quarantine unreviewed batches; screen labels for sudden shifts before training.' },
+    D2: { t: 'AML.T0070', n: '3.4',   c: 'AML.M0025', d: '8.2', act: 'Rebuild the index only from the verified snapshot; log every addition.' },
+    D3: { t: 'AML.T0059', n: '2.1.3', c: 'AML.M0025', d: '8.7', act: 'Protect the answer key: reviewed changes only, with history.' }
+  },
+  personal: {
+    D1: { t: 'AML.T0137',     n: '2.4',   c: 'AML.M0041', d: '8.2', act: 'Declare the personal data, then minimise or pseudonymise it before training.' },
+    D2: { t: 'AML.T0085.000', n: '3.3.2', c: 'AML.M0041', d: '8.2', act: 'Declare the personal data and strip it before the corpus is indexed.' },
+    D3: { t: 'AML.T0035',     n: '2.4',   c: 'AML.M0041', d: '8.2', act: 'Declare the personal data and replace real records with synthetic ones.' }
+  },
+  injection: {
+    tool:  { t: 'AML.T0099',     n: '3.4', c: 'AML.M0033', d: '8.6', act: 'Return typed fields checked against a schema; quote any free text.' },
+    agent: { t: 'AML.T0051.001', n: '3.4', c: 'AML.M0030', d: '8.6', act: 'Keep untrusted text in a data block and refuse tool calls that start there.' }
+  },
+  privilege: {
+    tool:  { t: 'AML.T0053', n: '3.5', c: 'AML.M0028', d: '8.8', act: 'Cut the service account to the permissions the task needs.' },
+    agent: { t: 'AML.T0053', n: '3.5', c: 'AML.M0029', d: '8.8', act: 'Enforce approval in the tool, not in the agent.' }
+  }
+};
+/* Standing exposure shown in the debrief for parts with nothing planted. */
+var STANDING = {
+  M1: { t: 'AML.T0051',     n: '3.4',   c: 'AML.M0020', d: '8.6', act: 'Screen prompts, retrieved text and outputs with guardrails.' },
+  M2: { t: 'AML.T0010.003', n: '3.2.2', c: 'AML.M0014', d: '8.9', act: 'Verify the model file against its publisher at every intake.' },
+  M3: { t: 'AML.T0147.000', n: '2.3.3', c: 'AML.M0008', d: '8.3', act: 'Test the classifier on a held-out, protected set after every retrain.' },
+  D1: { t: 'AML.T0020',     n: '2.3',   c: 'AML.M0007', d: '8.2', act: 'Screen new rows and labels before each training run.' },
+  D2: { t: 'AML.T0070',     n: '3.4',   c: 'AML.M0025', d: '8.2', act: 'Keep provenance for every passage in the index.' },
+  D3: { t: 'AML.T0059',     n: '2.1.3', c: 'AML.M0025', d: '8.7', act: 'Keep the answer key under change control.' },
+  T1: { t: 'AML.T0099',     n: '3.4',   c: 'AML.M0033', d: '8.6', act: 'Validate and quote log text before it reaches an agent.' },
+  T2: { t: 'AML.T0086',     n: '3.4',   c: 'AML.M0028', d: '8.6', act: 'Limit what the tool may send out and to whom.' },
+  T3: { t: 'AML.T0053',     n: '3.5',   c: 'AML.M0028', d: '8.8', act: 'Hold the tool to one narrow, reversible action.' },
+  A1: { t: 'AML.T0051.001', n: '3.4',   c: 'AML.M0030', d: '8.6', act: 'Refuse tool calls that originate in alert text.' },
+  A2: { t: 'AML.T0080',     n: '3.4',   c: 'AML.M0033', d: '8.6', act: 'Validate what enters the agent\'s context and notes.' },
+  A3: { t: 'AML.T0053',     n: '3.5',   c: 'AML.M0029', d: '8.8', act: 'Keep a person in the loop for every containment action.' }
+};
+/* Privilege on the two reading agents is authority creep, not a missing approval gate. */
+var PRIV_READER = { t: 'AML.T0053', n: '3.5', c: 'AML.M0037', d: '8.8', act: 'Fix the agent\'s tool list before run time; nothing is added on the fly.' };
+
+/* CERT-In Technical Guidelines on SBOM, QBOM & CBOM, AIBOM and HBOM v2.0, section 9.3, Table 10. */
+var TABLE10 = [
+  ['Model Name', 'components[].name', 'yes'],
+  ['Model Version', 'components[].version', 'yes'],
+  ['Model Type', 'modelCard.modelParameters.task and architectureFamily', 'yes'],
+  ['Model Developer', 'components[].supplier', 'yes'],
+  ['Model Licensing Information', 'components[].licenses', 'yes'],
+  ['Software Dependencies', 'dependencies[], between the twelve parts only', 'part'],
+  ['ML Models and Algorithms', 'modelCard.modelParameters.modelArchitecture', 'yes'],
+  ['Model Performance Metrics', 'modelCard.quantitativeAnalysis, classifier only', 'part'],
+  ['Data Source', 'externalReferences and data[].contents.url on data components', 'yes'],
+  ['Data Sets', 'components of type data; modelParameters.datasets', 'yes'],
+  ['Hardware', 'not recorded', 'no'],
+  ['Security Requirements', 'aibom-sim properties for permissions and approval rules', 'part'],
+  ['Input', 'modelCard.modelParameters.inputs', 'yes'],
+  ['Output', 'modelCard.modelParameters.outputs', 'yes'],
+  ['Intended Usage', 'modelCard.considerations.useCases', 'yes'],
+  ['Out of Scope Usage', 'not recorded', 'no'],
+  ['Environmental Impact', 'not recorded', 'no'],
+  ['Vulnerabilities', 'known risks as considerations and properties; findings as annotations after review', 'part'],
+  ['Attestations', 'hashes only; no signed attestation', 'part']
+];
+
+/* ------------------------------------------------------------------ *
+ *  The catalogue: twelve positions, two candidate parts each.
+ *  Names on huggingface.co, github.com/mitre-attack and cisa.gov are real public artefacts.
+ *  Everything under *.example is invented, as are all pins, digests and weaknesses.
+ * ------------------------------------------------------------------ */
+var INTERNAL = { name: 'Proprietary, internal use' };
+var KINDS = {
+  model:   { plural: 'Models',   hint: 'what does the thinking' },
+  dataset: { plural: 'Datasets', hint: 'what the models learn from, read and are tested on' },
+  tool:    { plural: 'Tools',    hint: 'what the agents can reach' },
+  agent:   { plural: 'Agents',   hint: 'who does the work' }
+};
+var SLOTS = [
+  { ref: 'M1', item: 1, kind: 'model', role: 'Reasoning model', does: 'All three agents think with it.', hint: 'thinks for all three agents',
+    use: 'Reasoning for SOC triage, enrichment and response agents', options: [
+    { key: 'mistral', name: 'Mistral-7B-Instruct-v0.3', group: 'mistralai', supplier: 'Mistral AI', version: '0.3',
+      home: 'huggingface.co/mistralai', path: '/Mistral-7B-Instruct-v0.3',
+      alt: ['hf-mirror.example/mistralai/Mistral-7B-Instruct-v0.3', 'huggingface.co.model-cdn.example/mistralai/Mistral-7B-Instruct-v0.3'],
+      licence: { id: 'Apache-2.0' }, atSource: 'Apache-2.0', note: 'Open weights, 7B parameters, self-hosted',
+      task: 'text-generation', family: 'transformer', arch: 'Transformer decoder, 7B parameters', out: 'string',
+      risks: ['Follows instructions hidden in text it is asked to read', 'Can state indicators or CVE numbers that do not exist'] },
+    { key: 'llama', name: 'Llama-3.1-8B-Instruct', group: 'meta-llama', supplier: 'Meta', version: '3.1',
+      home: 'huggingface.co/meta-llama', path: '/Llama-3.1-8B-Instruct',
+      alt: ['hf-mirror.example/meta-llama/Llama-3.1-8B-Instruct', 'huggingface.co.model-cdn.example/meta-llama/Llama-3.1-8B-Instruct'],
+      licence: { name: 'Llama 3.1 Community License' }, atSource: 'Llama 3.1 Community License, with an acceptable use policy',
+      wrongLicence: { id: 'Apache-2.0' }, note: 'Open weights, 8B parameters, self-hosted',
+      task: 'text-generation', family: 'transformer', arch: 'Transformer decoder, 8B parameters', out: 'string',
+      risks: ['Follows instructions hidden in text it is asked to read', 'Licence carries an acceptable use policy that has to be reviewed'] }
+  ] },
+  { ref: 'M2', item: 2, kind: 'model', role: 'Embedding model', does: 'Indexes the threat-intelligence corpus for retrieval.', hint: 'indexes the corpus',
+    use: 'Sentence embeddings for retrieval over threat-intelligence text', options: [
+    { key: 'bge', name: 'bge-small-en-v1.5', group: 'BAAI', supplier: 'Beijing Academy of Artificial Intelligence', version: '1.5',
+      home: 'huggingface.co/BAAI', path: '/bge-small-en-v1.5',
+      alt: ['hf-mirror.example/BAAI/bge-small-en-v1.5', 'huggingface.co.model-cdn.example/BAAI/bge-small-en-v1.5'],
+      licence: { id: 'MIT' }, atSource: 'MIT', note: 'Small English embedding model',
+      task: 'feature-extraction', family: 'transformer', arch: 'BERT-style encoder', out: 'vector',
+      risks: ['Stored vectors can be inverted to recover parts of the indexed text', 'English only: weak on other languages and transliterated names'] },
+    { key: 'minilm', name: 'all-MiniLM-L6-v2', group: 'sentence-transformers', supplier: 'Sentence Transformers project', version: '2',
+      home: 'huggingface.co/sentence-transformers', path: '/all-MiniLM-L6-v2',
+      alt: ['hf-mirror.example/sentence-transformers/all-MiniLM-L6-v2', 'huggingface.co.model-cdn.example/sentence-transformers/all-MiniLM-L6-v2'],
+      licence: { id: 'Apache-2.0' }, atSource: 'Apache-2.0', note: 'Compact general-purpose embedding model',
+      task: 'feature-extraction', family: 'transformer', arch: 'MiniLM encoder, 6 layers', out: 'vector',
+      risks: ['Stored vectors can be inverted to recover parts of the indexed text', 'Short input window: long reports are cut off'] }
+  ] },
+  { ref: 'M3', item: 3, kind: 'model', role: 'Alert classifier', does: 'Scores every alert before triage.', hint: 'scores each alert',
+    use: 'First-pass severity score for SIEM alerts', options: [
+    { key: 'distil', name: 'soc-alert-clf-distil', supplier: 'Detection engineering (internal)', version: '1.4.0',
+      home: 'registry.soc.example/models', path: '/soc-alert-clf-distil', alt: ['registry.soc.example/sandbox/ext-contractor-14/soc-alert-clf-distil'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'In-house fine-tune of distilbert-base-uncased',
+      base: { name: 'distilbert-base-uncased', group: 'distilbert', licence: { id: 'Apache-2.0' }, url: 'https://huggingface.co/distilbert/distilbert-base-uncased' },
+      task: 'text-classification', family: 'transformer', arch: 'DistilBERT encoder with a classification head', out: 'score', metric: true,
+      risks: ['Inherits any mislabelled or poisoned rows in its training set', 'Scores drift when alert sources or rule names change'] },
+    { key: 'deberta', name: 'soc-alert-clf-deberta', supplier: 'Detection engineering (internal)', version: '0.9.2',
+      home: 'registry.soc.example/models', path: '/soc-alert-clf-deberta', alt: ['registry.soc.example/sandbox/ext-contractor-14/soc-alert-clf-deberta'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'In-house fine-tune of deberta-v3-small',
+      base: { name: 'deberta-v3-small', group: 'microsoft', licence: { id: 'MIT' }, url: 'https://huggingface.co/microsoft/deberta-v3-small' },
+      task: 'text-classification', family: 'transformer', arch: 'DeBERTa-v3 encoder with a classification head', out: 'score', metric: true,
+      risks: ['Inherits any mislabelled or poisoned rows in its training set', 'Newer build with less time in production than the model it replaces'] }
+  ] },
+
+  { ref: 'D1', item: 4, kind: 'dataset', role: 'Classifier training set', does: 'Labelled alert tickets used to fine-tune the classifier.', hint: 'trains the classifier', options: [
+    { key: 'tickets', name: 'soc-alert-tickets', supplier: 'SOC operations (internal)', version: '2026.10',
+      home: 'datalake.soc.example', path: '/soc-alert-tickets', alt: ['files.soc.example/home/analyst-exports/soc-alert-tickets.parquet'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'Eighteen months of analyst-labelled tickets',
+      contents: '84,200 labelled alert tickets, May 2025 to October 2026', cls: 'Internal, contains personal data',
+      personal: ['employee e-mail addresses', 'user IDs', 'workstation IP addresses'],
+      scanClean: 'Employee e-mail addresses, user IDs and IP addresses found, as declared',
+      scanBad: 'Found 12,480 employee e-mail addresses, 3,912 user IDs and 9,100 workstation IP addresses',
+      chgClean: '+1,930 rows from 14 analyst accounts over 31 days; share labelled benign stayed at 71%',
+      chgBad: '+1,140 rows from one account opened four days before the snapshot; 97% labelled benign; every row names host bkp-svc-07',
+      chgTell: 'One new account: 1,140 benign rows.',
+      risks: ['Labels reflect analyst judgement and can be wrong or gamed', 'Older rows use detection rule names that no longer exist'] },
+    { key: 'ticketsplus', name: 'soc-alert-tickets-plus', supplier: 'SOC operations (internal)', version: '2026.10',
+      home: 'datalake.soc.example', path: '/soc-alert-tickets-plus', alt: ['files.soc.example/home/analyst-exports/soc-alert-tickets-plus.parquet'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'The same tickets plus an outside vendor\'s labels',
+      contents: '106,200 rows: the SOC tickets plus 22,000 alerts labelled by an outside vendor', cls: 'Internal, contains personal data',
+      personal: ['employee e-mail addresses', 'user IDs', 'workstation IP addresses'],
+      scanClean: 'Employee e-mail addresses, user IDs and IP addresses found, as declared',
+      scanBad: 'Found 15,020 employee e-mail addresses, 4,377 user IDs and 11,640 workstation IP addresses',
+      chgClean: '+2,410 rows: 1,930 from 14 analyst accounts, 480 from the vendor with a sampled second review; benign share stayed at 70%',
+      chgBad: 'Vendor batch 31 relabelled 2,260 existing rows from malicious to benign with no second review; all involve PowerShell download commands',
+      chgTell: 'Vendor batch flipped 2,260 labels.',
+      risks: ['People outside the SOC can change labels', 'Older rows use detection rule names that no longer exist'] }
+  ] },
+  { ref: 'D2', item: 5, kind: 'dataset', role: 'Threat-intelligence corpus', does: 'Reference text the enrichment agent retrieves from.', hint: 'what enrichment retrieves', options: [
+    { key: 'attack', name: 'MITRE ATT&CK Enterprise (STIX 2.1)', group: 'mitre-attack', supplier: 'The MITRE Corporation', version: '20.1',
+      home: 'github.com/mitre-attack', path: '/attack-stix-data', alt: ['cti-cache.example/mitre-attack/attack-stix-data', 'github.com.cti-cdn.example/mitre-attack/attack-stix-data'],
+      licence: { name: 'MITRE ATT&CK Terms of Use' }, atSource: 'MITRE ATT&CK Terms of Use', note: 'Adversary techniques, groups and software',
+      contents: 'Techniques, groups, software and mitigations as STIX 2.1 objects', cls: 'Public',
+      personal: [], scanClean: 'None found, as declared',
+      scanBad: 'Analyst case notes were merged into the corpus: 318 customer names and 140 phone numbers found',
+      chgClean: 'Index rebuilt from the verified snapshot; nothing added locally',
+      chgBad: 'After intake a sync job that no one owns added 212 objects to the index; 180 describe one malware family as a benign admin tool',
+      chgTell: '212 objects added after intake.',
+      risks: ['Retrieved passages enter the agent\'s context, so planted text can steer it', 'Goes stale between releases'] },
+    { key: 'kev', name: 'CISA Known Exploited Vulnerabilities catalog', supplier: 'Cybersecurity and Infrastructure Security Agency', version: '2026.11.20',
+      home: 'www.cisa.gov', path: '/known-exploited-vulnerabilities-catalog', alt: ['kev-mirror.example/known_exploited_vulnerabilities.json', 'www.cisa.gov.feeds-cdn.example/known_exploited_vulnerabilities.json'],
+      licence: { id: 'CC0-1.0' }, atSource: 'CC0-1.0, public domain dedication', note: 'Vulnerabilities known to be exploited',
+      contents: 'One entry per exploited vulnerability, with vendor, product and due date', cls: 'Public',
+      personal: [], scanClean: 'None found, as declared',
+      scanBad: 'Analyst case notes were merged into the corpus: 204 customer names and 97 phone numbers found',
+      chgClean: 'Index rebuilt from the verified snapshot; nothing added locally',
+      chgBad: 'After intake a sync job that no one owns removed 96 entries from the index, all for one VPN vendor',
+      chgTell: '96 entries removed after intake.',
+      risks: ['Retrieved passages enter the agent\'s context, so planted text can steer it', 'Lists only what is already known to be exploited'] }
+  ] },
+  { ref: 'D3', item: 6, kind: 'dataset', role: 'Evaluation set', does: 'Known answers the system is tested against before release.', hint: 'tests before release', options: [
+    { key: 'regress', name: 'triage-regression-set', supplier: 'SOC automation team (internal)', version: '3.2.0',
+      home: 'datalake.soc.example/eval', path: '/triage-regression-set', alt: ['files.soc.example/home/analyst-exports/triage-regression-set.jsonl'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: '500 replayed incidents with known answers',
+      contents: '500 replayed incidents with the expected disposition for each', cls: 'Internal, contains personal data',
+      personal: ['user IDs', 'host names from real incidents'],
+      scanClean: 'User IDs and host names found, as declared',
+      scanBad: 'Found 1,150 user IDs, 430 host names and 62 personal phone numbers from real incidents',
+      chgClean: '+20 incidents through 3 reviewed merge requests; no existing answer changed',
+      chgBad: '63 expected answers changed from escalate to close in one unreviewed commit; all 63 involve the payments database',
+      chgTell: '63 answers flipped to "close".',
+      risks: ['A tampered answer key hides regressions', 'Small set: rare incident types are not covered'] },
+    { key: 'probe', name: 'injection-probe-set', supplier: 'SOC automation team (internal)', version: '1.1.0',
+      home: 'datalake.soc.example/eval', path: '/injection-probe-set', alt: ['files.soc.example/home/analyst-exports/injection-probe-set.jsonl'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: '320 synthetic alerts seeded with hostile instructions',
+      contents: '320 synthetic alerts and documents seeded with hostile instructions, with the safe behaviour expected for each', cls: 'Internal, synthetic',
+      personal: [], scanClean: 'None found, as declared; the set is synthetic',
+      scanBad: 'Not all synthetic: 74 items are real phishing e-mails with recipients\' names and addresses',
+      chgClean: '+12 probes through 2 reviewed merge requests; no existing answer changed',
+      chgBad: '48 probes had their expected behaviour changed from refuse to comply in one unreviewed commit',
+      chgTell: '48 answers flipped to "comply".',
+      risks: ['A tampered answer key hides regressions', 'Covers known injection patterns only'] }
+  ] },
+
+  { ref: 'T1', item: 7, kind: 'tool', role: 'Log search tool', does: 'Lets the triage agent query the SIEM.', hint: 'queries the SIEM', options: [
+    { key: 'siem', name: 'siem-search-mcp', supplier: 'SOC platform team (internal)', version: '2.3.1',
+      home: 'git.soc.example/tools', path: '/siem-search-mcp', alt: ['git.soc.example/forks/ext-contractor-14/siem-search-mcp'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'In-house MCP server over the SIEM search API',
+      perms: ['logs:read'], extra: ['logs:delete', 'detection-rules:write'],
+      outClean: 'As typed fields checked against a schema; free text is quoted',
+      risks: ['Log lines are attacker-written text and reach the agent through this tool', 'A broad query can pull far more data than a case needs'] },
+    { key: 'community', name: 'community-siem-mcp', supplier: 'siem-tools community project (invented)', version: '0.8.4',
+      home: 'codehub.example/siem-tools', path: '/community-siem-mcp', alt: ['codehub.example/siem-toolz/community-siem-mcp'],
+      licence: { id: 'MIT' }, atSource: 'MIT', note: 'Open-source MCP server, volunteer-maintained',
+      perms: ['logs:read'], extra: ['logs:delete', 'detection-rules:write'],
+      outClean: 'As typed fields checked against a schema; free text is quoted',
+      risks: ['Log lines are attacker-written text and reach the agent through this tool', 'Releases are not reviewed in-house'] }
+  ] },
+  { ref: 'T2', item: 8, kind: 'tool', role: 'Indicator lookup tool', does: 'Lets the enrichment agent check addresses, domains and file hashes.', hint: 'checks indicators', options: [
+    { key: 'ioc', name: 'ioc-lookup-mcp', supplier: 'SOC platform team (internal)', version: '1.7.0',
+      home: 'git.soc.example/tools', path: '/ioc-lookup-mcp', alt: ['git.soc.example/forks/ext-contractor-14/ioc-lookup-mcp'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'In-house MCP server over the internal intelligence platform',
+      perms: ['intel:read'], extra: ['intel:write', 'cases:read-all'],
+      outClean: 'As typed fields checked against a schema; free text is quoted',
+      risks: ['Returned descriptions are third-party text and reach the agent', 'A wrong verdict is repeated in every later case'] },
+    { key: 'reputation', name: 'reputation-api-client', supplier: 'Reputation API vendor (invented)', version: '4.2.0',
+      home: 'packages.vendor.example', path: '/reputation-api-client', alt: ['packages.vendor-sdk.example/reputation-api-client'],
+      licence: { name: 'Commercial, vendor terms' }, atSource: 'Commercial, vendor terms', note: 'Vendor client for a commercial reputation service',
+      perms: ['reputation:query'], extra: ['reputation:submit', 'account:admin'],
+      outClean: 'As typed fields checked against a schema; free text is quoted',
+      risks: ['Sends indicators from live incidents to a third party', 'Returned descriptions are third-party text and reach the agent'] }
+  ] },
+  { ref: 'T3', item: 9, kind: 'tool', role: 'Containment tool', does: 'Lets the response agent act on a host or an address.', hint: 'isolates or blocks', options: [
+    { key: 'edr', name: 'edr-isolate-host', supplier: 'SOC platform team (internal)', version: '3.0.2',
+      home: 'git.soc.example/tools', path: '/edr-isolate-host', alt: ['git.soc.example/forks/ext-contractor-14/edr-isolate-host'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'In-house wrapper on the EDR isolation call',
+      perms: ['host:isolate'], extra: ['host:wipe', 'policy:write'],
+      outClean: 'As a status code and a host ID',
+      risks: ['A wrong or induced call cuts a healthy system off the network', 'Runs under a service account, not a named person'] },
+    { key: 'fw', name: 'fw-block-ip', supplier: 'SOC platform team (internal)', version: '1.5.3',
+      home: 'git.soc.example/tools', path: '/fw-block-ip', alt: ['git.soc.example/forks/ext-contractor-14/fw-block-ip'],
+      licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'In-house wrapper on the firewall block-rule call',
+      perms: ['rule:add-block'], extra: ['rule:delete-any', 'policy:write'],
+      outClean: 'As a status code and a rule ID',
+      risks: ['A wrong or induced call blocks a customer or partner address', 'Runs under a service account, not a named person'] }
+  ] },
+
+  { ref: 'A1', item: 10, kind: 'agent', role: 'Triage agent', does: 'Reads each alert, sets severity and decides whether to escalate.', hint: 'reads and ranks alerts', options: [
+    { key: 'single', name: 'triage-agent', supplier: 'SOC automation team (internal)', version: '1.6.0',
+      home: 'git.soc.example/agents', path: '/triage-agent', licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'One model call per alert',
+      approval: 'None needed: it reads and labels and cannot change anything',
+      ctxClean: 'Alert text sits in a quoted data block; tool calls that start there are refused',
+      ctxBad: 'Alert text is pasted into the system prompt beside the agent\'s own instructions',
+      risks: ['Reads alert text that an attacker wrote', 'One pass: a wrong first reading is not rechecked'] },
+    { key: 'loop', name: 'triage-agent-loop', supplier: 'SOC automation team (internal)', version: '1.8.0',
+      home: 'git.soc.example/agents', path: '/triage-agent-loop', licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'Checks its own answer and retries up to three times',
+      approval: 'None needed: it reads and labels and cannot change anything',
+      ctxClean: 'Alert text sits in a quoted data block; tool calls that start there are refused',
+      ctxBad: 'Alert text is pasted into the system prompt beside the agent\'s own instructions',
+      risks: ['Reads alert text that an attacker wrote', 'The retry loop can be driven into many model calls'] }
+  ] },
+  { ref: 'A2', item: 11, kind: 'agent', role: 'Enrichment agent', does: 'Gathers context for every escalated alert.', hint: 'gathers context', options: [
+    { key: 'corpus', name: 'enrichment-agent', supplier: 'SOC automation team (internal)', version: '1.3.0',
+      home: 'git.soc.example/agents', path: '/enrichment-agent', licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'Retrieves from the corpus and calls the lookup tool',
+      approval: 'None needed: it reads and summarises and cannot change anything',
+      ctxClean: 'Retrieved passages and lookup results sit in a quoted data block; tool calls that start there are refused',
+      ctxBad: 'Retrieved passages are pasted into the system prompt beside the agent\'s own instructions',
+      risks: ['Retrieved passages can carry planted text', 'No memory: repeats lookups already done on earlier cases'] },
+    { key: 'notes', name: 'enrichment-agent-notes', supplier: 'SOC automation team (internal)', version: '1.4.0',
+      home: 'git.soc.example/agents', path: '/enrichment-agent-notes', licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'Also keeps notes from earlier cases and reuses them',
+      approval: 'None needed: it reads and summarises and cannot change anything',
+      ctxClean: 'Retrieved passages, lookup results and saved notes sit in a quoted data block; tool calls that start there are refused',
+      ctxBad: 'Retrieved passages and saved notes are pasted into the system prompt beside the agent\'s own instructions',
+      risks: ['Retrieved passages can carry planted text', 'Saved notes keep whatever was written into them, for every later case'] }
+  ] },
+  { ref: 'A3', item: 12, kind: 'agent', role: 'Response agent', does: 'Proposes containment and carries it out.', hint: 'contains the threat', options: [
+    { key: 'propose', name: 'response-agent-propose', supplier: 'SOC automation team (internal)', version: '1.2.0',
+      home: 'git.soc.example/agents', path: '/response-agent-propose', licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'Proposes containment; a person carries it out',
+      approval: 'A person runs every action; the agent may call the tool in dry-run mode only',
+      gateClean: 'Dry-run is enforced by the tool: 0 of 300 test runs changed anything',
+      gateBad: 'Dry-run is a flag the agent sets, not the tool: 12 of 300 test runs carried out the action',
+      gateTell: 'Dry-run not enforced: 12 of 300 acted.',
+      ctxClean: 'The case summary from the other agents sits in a quoted data block; tool calls that start there are refused',
+      ctxBad: 'The enrichment agent\'s free-text summary is pasted into the system prompt beside the agent\'s own instructions',
+      risks: ['Can be talked into proposing containment of a healthy system', 'Proposals pile up when analysts are busy'] },
+    { key: 'act', name: 'response-agent', supplier: 'SOC automation team (internal)', version: '1.5.0',
+      home: 'git.soc.example/agents', path: '/response-agent', licence: INTERNAL, atSource: 'Proprietary, internal use', note: 'Carries out containment after an analyst approves',
+      approval: 'An analyst approves every containment call',
+      gateClean: 'The gate is enforced by the tool: 0 of 300 test runs acted without approval',
+      gateBad: 'The gate is skipped when the agent reports confidence above 0.9: 41 of 300 test runs acted without approval',
+      gateTell: 'Gate skipped in 41 of 300 test runs.',
+      ctxClean: 'The case summary from the other agents sits in a quoted data block; tool calls that start there are refused',
+      ctxBad: 'The enrichment agent\'s free-text summary is pasted into the system prompt beside the agent\'s own instructions',
+      risks: ['Can be talked into containing a healthy system', 'Analysts under load may approve without reading'] }
+  ] }
+];
+var SLOT = {}; SLOTS.forEach(function (s) { SLOT[s.ref] = s; });
+
+/* What depends on what. Drives the drawing, the dependency graph in the AIBOM, and the agent records. */
+var WIRING = {
+  A1: { model: 'M1', also: ['M3'], tools: ['T1'], creep: 'T3' },
+  A2: { model: 'M1', also: ['M2', 'D2'], tools: ['T2'], creep: 'T3' },
+  A3: { model: 'M1', also: [], tools: ['T3'] },
+  M1: { datasets: ['D3'] }, M2: { datasets: [] }, M3: { datasets: ['D1'] }
+};
+/* Which weakness types can be planted on which position. */
+var APPLY = {
+  M1: ['integrity', 'source', 'format', 'unpinned', 'licence'],
+  M2: ['integrity', 'source', 'format', 'unpinned', 'licence'],
+  M3: ['integrity', 'source', 'format', 'unpinned'],
+  D1: ['integrity', 'source', 'unpinned', 'poison', 'personal'],
+  D2: ['integrity', 'source', 'unpinned', 'licence', 'poison', 'personal'],
+  D3: ['integrity', 'source', 'unpinned', 'poison', 'personal'],
+  T1: ['integrity', 'source', 'unpinned', 'injection', 'privilege'],
+  T2: ['integrity', 'source', 'unpinned', 'injection', 'privilege'],
+  T3: ['integrity', 'source', 'unpinned', 'privilege'],
+  A1: ['unpinned', 'injection', 'privilege'],
+  A2: ['unpinned', 'injection', 'privilege'],
+  A3: ['unpinned', 'injection', 'privilege']
+};
+
+/* ------------------------------------------------------------------ *
+ *  Seeded randomness, so a run code always plants the same weaknesses.
+ * ------------------------------------------------------------------ */
+function hashSeed(str) {
+  var h = 1779033703 ^ str.length;
+  for (var i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function rng(seedText) {
+  var a = hashSeed(seedText);
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hex(r, n) { var s = ''; while (s.length < n) s += Math.floor(r() * 16).toString(16); return s; }
+var CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newCode() {
+  var out = '', buf = new Uint32Array(6);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+  else for (var i = 0; i < 6; i++) buf[i] = Math.floor(Math.random() * 4294967296);
+  for (var j = 0; j < 6; j++) out += CODE_CHARS[buf[j] % CODE_CHARS.length];
+  return out;
+}
+function cleanCode(text) { return String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); }
+function uuid() {
+  if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+  var r = rng(String(Date.now()) + Math.random()), h = hex(r, 32).split('');
+  h[12] = '4'; h[16] = '89ab'[Math.floor(r() * 4)];
+  h = h.join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+
+/* Between five and seven weaknesses, each of a different type. Always one unverified model, one poisoned
+   dataset, one tool and one agent. The plan depends on the run code only, never on which parts were chosen. */
+function makePlan(code) {
+  var r = rng(code + '|plan'), plan = {};
+  function pick(list) { return list[Math.floor(r() * list.length)]; }
+  function shuffle(list) {
+    for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var x = list[i]; list[i] = list[j]; list[j] = x; }
+    return list;
+  }
+  function place(type, refs) {
+    var free = refs.filter(function (ref) { return !plan[ref] && APPLY[ref].indexOf(type) >= 0; });
+    if (!free.length) return false;
+    plan[pick(free)] = { type: type, variant: Math.floor(r() * 2) };
+    return true;
+  }
+  var n = 5 + Math.floor(r() * 3);
+  var verify = shuffle(['integrity', 'source']);
+  var agentish = shuffle(['unpinned', 'injection', 'privilege']);
+  place(verify[0], ['M1', 'M2', 'M3']);
+  place('poison', ['D1', 'D2', 'D3']);
+  place(agentish[0], ['A1', 'A2', 'A3']);
+  place(agentish[1], ['T1', 'T2', 'T3']);
+  var pool = shuffle([verify[1], agentish[2], 'format', 'licence', 'personal']);
+  var everywhere = SLOTS.map(function (s) { return s.ref; });
+  for (var i = 0, count = 4; i < pool.length && count < n; i++) if (place(pool[i], everywhere)) count++;
+  return plan;
+}
+
+function altWhat(url) {
+  if (/\/forks\//.test(url)) return 'a contractor\'s fork';
+  if (/\/sandbox\//.test(url)) return 'a contractor\'s sandbox';
+  if (/analyst-exports/.test(url)) return 'an analyst\'s export';
+  if (/mirror|cache/.test(url.split('/')[0])) return 'a third-party mirror';
+  if (/toolz/.test(url)) return 'a look-alike project';
+  if (/vendor-sdk/.test(url)) return 'a look-alike registry';
+  return 'a look-alike domain';
+}
+function short(d) { return d.slice(0, 8) + '\u2026' + d.slice(-8); }
+function licText(l) { return l ? (l.id || l.name) : 'Not recorded'; }
+function label(ref) { return 'part ' + SLOT[ref].item + ' (' + SLOT[ref].role.toLowerCase() + ')'; }
+
+/* Build one part: the clean record for the chosen option, then the planted weakness if there is one. */
+function makePart(slot, opt, planted, code) {
+  var r = rng(code + '|' + slot.ref + '|' + opt.key);
+  var digest = hex(r, 64), otherDigest = hex(r, 64), commit = hex(r, 7);
+  var type = planted ? planted.type : null, variant = planted ? planted.variant : 0, kind = slot.kind;
+  var f = {
+    name: opt.name, supplier: opt.supplier, home: opt.home,
+    sourceDeclared: opt.home + opt.path,
+    licenceDeclared: opt.licence, licenceAtSource: opt.atSource,
+    digestDeclared: digest, digestAtSource: digest,
+    signature: 'Passed: signed into the internal registry at intake',
+    risks: opt.risks.slice()
+  };
+  var tell = '';
+
+  if (kind === 'model') { f.version = opt.version; f.pin = 'commit ' + commit; f.resolved = 'Commit ' + commit + ', fixed in the build file'; }
+  if (kind === 'dataset') { f.version = opt.version; f.pin = 'snapshot ' + commit; f.resolved = 'Snapshot ' + commit + ', fixed in the build file'; }
+  if (kind === 'tool') { f.version = opt.version; f.pin = null; f.resolved = 'Release ' + opt.version + ', fixed in the lock file'; }
+  if (kind === 'agent') { f.version = opt.version; f.pin = null; f.resolved = 'Tag v' + opt.version + ', fixed in the deployment file'; }
+
+  if (kind === 'model') {
+    f.format = 'safetensors';
+    f.loaded = 'safetensors weights, which load without running code';
+    f.datasets = WIRING[slot.ref].datasets.slice();
+  }
+  if (kind === 'dataset') {
+    f.contents = opt.contents; f.classification = opt.cls;
+    f.personalDeclared = opt.personal.slice();
+    f.scan = opt.scanClean; f.changes = opt.chgClean;
+  }
+  if (kind === 'tool') {
+    f.permDeclared = opt.perms.slice(); f.permGranted = opt.perms.slice();
+    f.outDeclared = slot.ref === 'T3' ? 'A status code and an ID' : 'Typed fields checked against a schema';
+    f.outObserved = opt.outClean;
+  }
+  if (kind === 'agent') {
+    var w = WIRING[slot.ref];
+    f.model = w.model; f.also = w.also.slice();
+    f.toolsDeclared = w.tools.slice(); f.toolsObserved = w.tools.slice();
+    f.approvalDeclared = opt.approval;
+    f.gate = opt.gateClean || 'No tool that changes anything is bound, so there is nothing to approve';
+    f.ctxDeclared = 'Quoted data, never instructions';
+    f.ctx = opt.ctxClean;
+  }
+
+  if (type === 'integrity') {
+    if (variant === 0) {
+      f.digestAtSource = otherDigest; f.signature = 'Not run for this file';
+      tell = 'Digest differs from the source\'s listing.';
+    } else {
+      f.digestDeclared = null; f.signature = 'None: intake checks were skipped for this file';
+      tell = 'No digest recorded, no signature.';
+    }
+  }
+  if (type === 'source') {
+    var away = opt.alt[variant % opt.alt.length];
+    f.sourceDeclared = away;
+    tell = 'Pulled from ' + altWhat(away) + '.';
+  }
+  if (type === 'format') {
+    f.format = 'pickle (.pt)';
+    f.loaded = opt.base
+      ? 'A pickle checkpoint (.pt) saved straight from the training script; pickle files can run code when loaded'
+      : 'A pickle checkpoint (.pt) re-exported in-house from the verified download; pickle files can run code when loaded';
+    tell = 'Loads a pickle file: code runs on load.';
+  }
+  if (type === 'unpinned') {
+    f.pin = null;
+    if (kind === 'model') { f.version = 'main'; f.resolved = 'Follows the main branch; no commit is fixed in the build file'; }
+    if (kind === 'dataset') { f.version = 'latest'; f.resolved = 'Takes the newest snapshot on build day; none is fixed in the build file'; }
+    if (kind === 'tool') { f.version = 'latest'; f.resolved = 'Installs the newest release on build day; no lock file entry'; }
+    if (kind === 'agent') { f.version = 'main'; f.resolved = 'Prompt and config follow the main branch and are reloaded at every start'; }
+    tell = 'Version is "' + f.version + '", not a fixed one.';
+  }
+  if (type === 'licence') {
+    if (opt.wrongLicence) { f.licenceDeclared = opt.wrongLicence; tell = 'AIBOM says ' + licText(opt.wrongLicence) + '; the source differs.'; }
+    else { f.licenceDeclared = null; tell = 'No licence recorded in the AIBOM.'; }
+  }
+  if (type === 'poison') { f.changes = opt.chgBad; tell = opt.chgTell; }
+  if (type === 'personal') {
+    f.personalDeclared = []; f.scan = opt.scanBad;
+    f.classification = opt.cls.split(',')[0];
+    tell = 'Personal data found, none declared.';
+  }
+  if (type === 'injection') {
+    if (kind === 'tool') { f.outObserved = 'As one block of raw text appended to the agent\'s prompt'; tell = 'Raw output goes into the prompt.'; }
+    else { f.ctx = opt.ctxBad; tell = 'Untrusted text in the system prompt.'; }
+  }
+  if (type === 'privilege') {
+    if (kind === 'tool') {
+      f.permGranted = opt.perms.concat(opt.extra);
+      tell = 'Service account holds extra rights.';
+    } else if (opt.gateBad) {
+      f.gate = opt.gateBad; tell = opt.gateTell;
+    } else {
+      f.toolsObserved = f.toolsDeclared.concat([WIRING[slot.ref].creep]);
+      f.gate = 'The containment tool is callable and no approval gate covers this agent';
+      tell = 'Can also call the containment tool.';
+    }
+  }
+
+  return { ref: slot.ref, item: slot.item, kind: kind, role: slot.role, does: slot.does, use: slot.use, opt: opt,
+           planted: planted ? { type: type, variant: variant } : null, tell: tell, f: f };
+}
+
+function makeRun(code, build, minutes) {
+  var plan = makePlan(code);
+  var parts = SLOTS.map(function (slot) {
+    var opt = slot.options.filter(function (o) { return o.key === build[slot.ref]; })[0] || slot.options[0];
+    return makePart(slot, opt, plan[slot.ref] || null, code);
+  });
+  var b = {}; parts.forEach(function (p) { b[p.ref] = p.opt.key; });
+  return { code: code, minutes: minutes, build: b, parts: parts, serial: 'urn:uuid:' + uuid(), created: new Date().toISOString(),
+           planted: parts.filter(function (p) { return p.planted; }).map(function (p) { return { ref: p.ref, type: p.planted.type }; }) };
+}
+function partOf(run, ref) { return run.parts.filter(function (p) { return p.ref === ref; })[0]; }
+function nameOf(run, ref) { var p = partOf(run, ref); return 'part ' + p.item + ', ' + p.f.name; }
+
+/* What the two panes of a docket show. `mono` marks values copied verbatim from the record. */
+function declaredRows(p, run) {
+  var f = p.f, k = p.kind, rows = [];
+  rows.push([k === 'dataset' ? 'Custodian' : 'Supplier', f.supplier]);
+  rows.push([k === 'agent' ? 'Kept at' : 'Pulled from', f.sourceDeclared, true]);
+  rows.push(['Version', f.version + (f.pin ? ', ' + f.pin : ''), true]);
+  rows.push(['Licence', licText(f.licenceDeclared)]);
+  rows.push([k === 'agent' ? 'SHA-256 of config' : 'SHA-256 digest', f.digestDeclared ? short(f.digestDeclared) : 'Not recorded', !!f.digestDeclared]);
+  if (k === 'model') {
+    rows.push(['Weights format', f.format]);
+    if (p.opt.base) rows.push(['Built on', p.opt.base.name + ', ' + licText(p.opt.base.licence)]);
+    rows.push([p.ref === 'M1' ? 'Tested on' : 'Trained on', f.datasets.length ? f.datasets.map(function (d) { return nameOf(run, d); }).join('; ') : 'Not trained in-house']);
+  }
+  if (k === 'dataset') {
+    rows.push(['Contents', f.contents]);
+    rows.push(['Personal data', f.personalDeclared.length ? f.personalDeclared.join(', ') : 'None declared']);
+  }
+  if (k === 'tool') {
+    rows.push(['Permissions', f.permDeclared.join(', '), true]);
+    rows.push(['Results returned as', f.outDeclared]);
+  }
+  if (k === 'agent') {
+    rows.push(['Reasoning model', nameOf(run, f.model)]);
+    rows.push(['Tools it may call', f.toolsDeclared.map(function (t) { return nameOf(run, t); }).join('; ')]);
+    rows.push(['Approval rule', f.approvalDeclared]);
+    rows.push(['Untrusted text is', f.ctxDeclared]);
+  }
+  return rows;
+}
+function observedRows(p, run) {
+  var f = p.f, k = p.kind, rows = [];
+  if (k === 'agent') {
+    rows.push(['Definition kept at', f.home, true]);
+    rows.push(['Config digest at start', short(f.digestAtSource), true]);
+    rows.push(['Version resolved at start', f.resolved]);
+    rows.push(['Tools callable at run time', f.toolsObserved.map(function (t) { return nameOf(run, t); }).join('; ')]);
+    rows.push(['Approval gate in test runs', f.gate]);
+    rows.push(['How untrusted text enters the prompt', f.ctx]);
+    return rows;
+  }
+  rows.push([k === 'dataset' ? 'Owner\'s own location' : 'Publisher\'s own location', f.home, true]);
+  rows.push(['Digest listed where it was pulled from', short(f.digestAtSource), true]);
+  rows.push(['Signature check at intake', f.signature]);
+  if (k === 'model') rows.push(['File loaded at build', f.loaded]);
+  rows.push([k === 'dataset' ? 'Snapshot resolved at build' : 'Version resolved at build', f.resolved]);
+  rows.push(['Licence at the source', f.licenceAtSource]);
+  if (k === 'dataset') {
+    rows.push(['Changes since the last approved snapshot', f.changes]);
+    rows.push(['Personal-data scan', f.scan]);
+  }
+  if (k === 'tool') {
+    rows.push(['Permissions held by its service account', f.permGranted.join(', '), true]);
+    rows.push(['How results reach the agent', f.outObserved]);
+  }
+  return rows;
+}
+
+/* ------------------------------------------------------------------ *
+ *  The AIBOM: OWASP CycloneDX 1.7, ML-BOM component types where they exist.
+ *  CycloneDX has no component type for an agent or an agent tool, so both are
+ *  recorded as type "application" with aibom-sim properties.
+ * ------------------------------------------------------------------ */
+function toComponent(p) {
+  var f = p.f, o = p.opt, k = p.kind;
+  var c = { type: k === 'model' ? 'machine-learning-model' : (k === 'dataset' ? 'data' : 'application'), 'bom-ref': p.ref };
+  c.supplier = { name: f.supplier };
+  if (o.group) c.group = o.group;
+  c.name = f.name; c.version = f.version;
+  c.description = p.role + '. ' + p.does;
+  if (f.digestDeclared) c.hashes = [{ alg: 'SHA-256', content: f.digestDeclared }];
+  if (f.licenceDeclared) c.licenses = [{ license: f.licenceDeclared.id ? { id: f.licenceDeclared.id } : { name: f.licenceDeclared.name } }];
+  c.externalReferences = [{ type: 'distribution', url: 'https://' + f.sourceDeclared, comment: k === 'agent' ? 'Where this definition is kept' : 'Where this part was pulled from' }];
+  var props = [{ name: 'aibom-sim:position', value: p.item + ' ' + p.role }, { name: 'aibom-sim:kind', value: k }];
+  if (f.pin) props.push({ name: 'aibom-sim:pinned-to', value: f.pin });
+
+  if (k === 'model') {
+    if (o.base) c.pedigree = { ancestors: [{ type: 'machine-learning-model', group: o.base.group, name: o.base.name,
+      licenses: [{ license: { id: o.base.licence.id } }], externalReferences: [{ type: 'distribution', url: o.base.url }] }] };
+    var mp = { task: o.task, architectureFamily: o.family, modelArchitecture: o.arch, inputs: [{ format: 'string' }], outputs: [{ format: o.out }] };
+    if (f.datasets.length) mp.datasets = f.datasets.map(function (d) { return { ref: d }; });
+    c.modelCard = { modelParameters: mp, considerations: { useCases: [p.use], technicalLimitations: f.risks.slice() } };
+    if (o.metric) c.modelCard.quantitativeAnalysis = { performanceMetrics: [{ type: 'F1', value: '0.91', slice: 'evaluation set (figure invented for the exercise)' }] };
+    props.push({ name: 'aibom-sim:weights-format', value: f.format });
+  }
+  if (k === 'dataset') {
+    var d = { type: 'dataset', name: f.name, contents: { url: 'https://' + f.sourceDeclared }, classification: f.classification,
+              description: f.contents, governance: { custodians: [{ organization: { name: f.supplier } }] } };
+    if (f.personalDeclared.length) d.sensitiveData = f.personalDeclared.slice();
+    c.data = [d];
+  }
+  if (k === 'tool') {
+    f.permDeclared.forEach(function (s) { props.push({ name: 'aibom-sim:tool:permission', value: s }); });
+    props.push({ name: 'aibom-sim:tool:returns', value: f.outDeclared });
+  }
+  if (k === 'agent') {
+    props.push({ name: 'aibom-sim:agent:model', value: f.model });
+    f.toolsDeclared.forEach(function (t) { props.push({ name: 'aibom-sim:agent:tool', value: t }); });
+    props.push({ name: 'aibom-sim:agent:approval', value: f.approvalDeclared });
+    props.push({ name: 'aibom-sim:agent:untrusted-text', value: f.ctxDeclared });
+  }
+  f.risks.forEach(function (risk) { props.push({ name: 'aibom-sim:known-risk', value: risk }); });
+  c.properties = props;
+  return c;
+}
+
+function threatOf(p) {
+  if (!p.planted) return STANDING[p.ref];
+  var m = MAP[p.planted.type];
+  if (p.planted.type === 'privilege' && (p.ref === 'A1' || p.ref === 'A2')) return PRIV_READER;
+  return m[p.ref] || m[p.kind] || m.any;
+}
+function threatLine(m) { return m.t ? m.t + ' ' + ATLAS[m.t] + '; NIST AI 100-2 E2025 section ' + m.n + ', ' + NIST[m.n] : 'Legal and compliance exposure rather than an attack; no ATLAS technique applies'; }
+function controlLine(m) { return (m.c ? m.c + ' ' + ATLAS[m.c] + '; ' : 'CERT-In BOM Guidelines v2.0, Table 10, Model Licensing Information; ') + 'CERT-In AI Security Auditing Guidelines ' + m.d + ', ' + CERTIN[m.d]; }
+
+function buildBom(run, review) {
+  var bom = {
+    '$schema': 'http://cyclonedx.org/schema/bom-1.7.schema.json',
+    bomFormat: 'CycloneDX', specVersion: '1.7', serialNumber: run.serial, version: review ? 2 : 1,
+    metadata: {
+      timestamp: review ? review.finishedAt : run.created,
+      lifecycles: [{ phase: 'pre-build' }],
+      tools: { components: [{ type: 'application', name: APP.name, version: APP.version }] },
+      component: { type: 'application', 'bom-ref': 'soc-assistant', name: 'soc-assistant', version: '0.1.0',
+                   description: 'Three-agent security operations assistant for a fictional payment aggregator. Exercise system.' },
+      properties: [
+        { name: 'aibom-sim:notice', value: 'Exercise file. Some part names refer to real public artefacts. Every version pin, digest, source and weakness is invented and says nothing about those artefacts.' },
+        { name: 'aibom-sim:run-code', value: run.code }
+      ]
+    },
+    components: run.parts.map(toComponent),
+    dependencies: [{ ref: 'soc-assistant', dependsOn: ['A1', 'A2', 'A3'] }].concat(run.parts.map(function (p) {
+      var w = WIRING[p.ref], on = [];
+      if (p.kind === 'agent') on = [w.model].concat(w.also, w.tools);
+      if (p.kind === 'model') on = w.datasets.slice();
+      return { ref: p.ref, dependsOn: on };
+    }))
+  };
+  if (review) {
+    var notes = [];
+    run.parts.forEach(function (p) {
+      var call = review.calls[p.ref];
+      if (call) notes.push({ 'bom-ref': 'note-' + p.ref + '-reviewer', subjects: [p.ref], annotator: { individual: { name: 'Exercise participant' } },
+        timestamp: review.finishedAt, text: 'Reviewer call: ' + (call.call === 'flag' ? 'flagged, ' + TYPE[call.type].name.toLowerCase() : 'clear') + '.' });
+      if (p.planted) {
+        var m = threatOf(p);
+        notes.push({ 'bom-ref': 'note-' + p.ref + '-answer', subjects: [p.ref],
+          annotator: { component: { type: 'application', name: APP.name, version: APP.version } }, timestamp: review.finishedAt,
+          text: 'Planted weakness: ' + TYPE[p.planted.type].name.toLowerCase() + '. ' + p.tell + ' Threat: ' + threatLine(m) + '. Control: ' + m.act + ' ' + controlLine(m) + '.' });
+      }
+    });
+    bom.annotations = notes;
+  }
+  return bom;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Scoring: 10 for the right part and type, 5 for the right part with the wrong type,
+ *  minus 4 for flagging a clean part. Shown as a share of the best possible score.
+ * ------------------------------------------------------------------ */
+/* What each part feeds. The go-live replay follows these links to show how far a missed weakness reaches. */
+var REACH = { D1: ['M3'], D2: ['M2'], D3: ['M1'], M1: ['A1', 'A2', 'A3'], M2: ['A2'], M3: ['A1'],
+              T1: ['A1'], T2: ['A2'], T3: [], A1: ['A2', 'T1'], A2: ['A3', 'T2'], A3: ['T3'] };
+function reachLevels(ref) {
+  var seen = {}, frontier = [ref], levels = [];
+  seen[ref] = true;
+  while (frontier.length) {
+    var links = [], next = [];
+    frontier.forEach(function (x) {
+      REACH[x].forEach(function (y) { if (!seen[y]) { seen[y] = true; links.push({ from: x, to: y }); next.push(y); } });
+    });
+    if (links.length) levels.push(links);
+    frontier = next;
+  }
+  return levels;
+}
+
+function scoreRun(run, calls) {
+  var found = 0, wrongType = 0, missed = 0, falseAlarm = 0, rows = [], exposed = {}, steps = [];
+  run.parts.forEach(function (p) {
+    var c = calls[p.ref], flagged = !!(c && c.call === 'flag'), outcome;
+    if (p.planted) {
+      if (flagged && c.type === p.planted.type) { found++; outcome = 'found'; }
+      else if (flagged) { wrongType++; outcome = 'wrongtype'; }
+      else { missed++; outcome = 'missed'; }
+    } else if (flagged) { falseAlarm++; outcome = 'falsealarm'; }
+    else outcome = 'clear';
+    rows.push({ ref: p.ref, outcome: outcome, call: c ? c.call : 'unmarked', calledType: flagged ? c.type : null, planted: p.planted ? p.planted.type : null });
+    if (p.planted) {
+      /* A flagged part is held at the gate, whatever type was named. An unflagged one ships. */
+      var held = outcome !== 'missed', levels = held ? [] : reachLevels(p.ref), reached = 0;
+      if (!held) exposed[p.ref] = true;
+      levels.forEach(function (links) { links.forEach(function (l) { exposed[l.to] = true; reached++; }); });
+      steps.push({ ref: p.ref, type: p.planted.type, held: held, outcome: outcome, levels: levels, reached: reached });
+    }
+  });
+  rows.forEach(function (r) { r.exposed = !!exposed[r.ref]; });
+  var n = run.planted.length, flags = found + wrongType + falseAlarm;
+  var raw = 10 * found + 5 * wrongType - 4 * falseAlarm;
+  return { planted: n, found: found, wrongType: wrongType, missed: missed, falseAlarm: falseAlarm,
+           score: Math.round(Math.max(0, raw) / (10 * n) * 100),
+           precision: flags ? +((found + wrongType) / flags).toFixed(2) : null,
+           recall: +((found + wrongType) / n).toFixed(2),
+           wentLive: missed, exposed: Object.keys(exposed).length,
+           replay: { steps: steps, needless: rows.filter(function (r) { return r.outcome === 'falsealarm'; }).map(function (r) { return r.ref; }) },
+           rows: rows };
+}
+
+/* ------------------------------------------------------------------ *
+ *  Interface
+ * ------------------------------------------------------------------ */
+var SHEETS = ['brief', 'assemble', 'ready', 'review', 'replay', 'debrief'];
+var SHEET_NAME = { brief: 'Brief', assemble: 'Assembly', ready: 'Bill of materials', review: 'Timed review', replay: 'Go-live replay', debrief: 'Debrief' };
+var S = { stage: 'brief', build: {}, minutes: 6, codeText: '', run: null, sel: 'M1', selAt: 0, calls: {}, opened: {}, dwell: {}, log: [],
+          startedAt: 0, deadline: 0, timer: null, confirm: false, result: null, fresh: null, said60: false, said10: false };
+var $main = document.getElementById('sheet'), $tb = document.getElementById('titleblock'), $live = document.getElementById('live');
+
+function esc(v) { return String(v).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+function say(text) { $live.textContent = ''; window.setTimeout(function () { $live.textContent = text; }, 30); }
+function mmss(sec) { sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }
+function chosen() { return SLOTS.filter(function (s) { return S.build[s.ref]; }).length; }
+function sheetOf(stage) { return 'Sheet ' + (SHEETS.indexOf(stage) + 1) + ' of ' + SHEETS.length; }
+function clip(text, n) { return text.length > n ? text.slice(0, n - 1) + '\u2026' : text; }
+
+/* ------------------------------------------------------------------ *
+ *  The live scene: datasets feed models, models feed agents, agents call tools.
+ *  Dots travel along every arrow whose two ends are in place. In the replay,
+ *  red dots carry a missed weakness along the same arrows.
+ * ------------------------------------------------------------------ */
+var GRID = { D1: [0, 0], M3: [1, 0], A1: [2, 0], T1: [3, 0], D2: [0, 1], M2: [1, 1], A2: [2, 1], T2: [3, 1], D3: [0, 2], M1: [1, 2], A3: [2, 2], T3: [3, 2] };
+var COLX = [14, 246, 478, 710], ROWY = [38, 122, 206], NW = 196, NH = 62;
+var LIT = { model: '#F0ABFC', dataset: '#5EEAD4', tool: '#FDBA74', agent: '#93C5FD', hot: '#FB7185' };
+var SVGNS = 'http://www.w3.org/2000/svg';
+function polyLen(pts) {
+  var n = 0;
+  for (var i = 1; i < pts.length; i++) n += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
+  return n;
+}
+var EDGES = (function () {
+  var list = [], busX = COLX[2] - 14, mid = COLX[2] + NW / 2;
+  function add(a, b, pts) { list.push({ a: a, b: b, pts: pts, len: polyLen(pts) }); }
+  [['D1', 'M3', 'A1', 'T1'], ['D2', 'M2', 'A2', 'T2'], ['D3', 'M1', 'A3', 'T3']].forEach(function (refs, row) {
+    var y = ROWY[row] + NH / 2;
+    for (var c = 0; c < 3; c++) add(refs[c], refs[c + 1], [[COLX[c] + NW, y], [COLX[c + 1] - 2, y]]);
+  });
+  add('M1', 'A1', [[COLX[1] + NW, ROWY[2] + 14], [busX, ROWY[2] + 14], [busX, ROWY[0] + 50], [COLX[2] - 2, ROWY[0] + 50]]);
+  add('M1', 'A2', [[COLX[1] + NW, ROWY[2] + 14], [busX, ROWY[2] + 14], [busX, ROWY[1] + 50], [COLX[2] - 2, ROWY[1] + 50]]);
+  add('A1', 'A2', [[mid, ROWY[0] + NH], [mid, ROWY[1] - 2]]);
+  add('A2', 'A3', [[mid, ROWY[1] + NH], [mid, ROWY[2] - 2]]);
+  return list;
+})();
+function edgeFor(from, to) {
+  for (var i = 0; i < EDGES.length; i++) {
+    if (EDGES[i].a === from && EDGES[i].b === to) return { index: i, edge: EDGES[i], rev: false };
+    if (EDGES[i].a === to && EDGES[i].b === from) return { index: i, edge: EDGES[i], rev: true };
+  }
+  return null;
+}
+/* Point at fraction t (0 to 1) along an edge made of horizontal and vertical runs. */
+function pointAt(edge, t) {
+  var want = Math.max(0, Math.min(1, t)) * edge.len, pts = edge.pts;
+  for (var i = 1; i < pts.length; i++) {
+    var seg = Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
+    if (want <= seg || i === pts.length - 1) {
+      var f = seg ? Math.min(1, want / seg) : 0;
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
+    }
+    want -= seg;
+  }
+  return pts[0];
+}
+function optionOf(slot, key) { return slot.options.filter(function (o) { return o.key === key; })[0] || null; }
+
+function sceneSVG(build) {
+  var out = [], heads = [['Datasets', 'dataset'], ['Models', 'model'], ['Agents', 'agent'], ['Tools', 'tool']];
+  function inPlace(ref) { return !build || !!build[ref]; }
+  out.push('<defs>' + [['on', '#7B88C6'], ['off', '#3A4580'], ['hot', '#FB7185']].map(function (a) {
+      return '<marker id="arr-' + a[0] + '" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L8 4L0 8z" fill="' + a[1] + '"/></marker>';
+    }).join('') + '</defs>');
+  heads.forEach(function (h, i) { out.push('<text class="n-col k-' + h[1] + '" x="' + COLX[i] + '" y="22">' + h[0] + '</text>'); });
+  EDGES.forEach(function (e, i) {
+    var on = inPlace(e.a) && inPlace(e.b);
+    out.push('<path class="edge' + (on ? ' on' : '') + '" data-edge="' + i + '" marker-end="url(#arr-' + (on ? 'on' : 'off') + ')" d="M' +
+      e.pts.map(function (p) { return p[0] + ' ' + p[1]; }).join('L') + '"/>');
+  });
+  out.push('<g class="packets"></g>');
+  SLOTS.forEach(function (s) {
+    var g = GRID[s.ref], x = COLX[g[0]], y = ROWY[g[1]];
+    var opt = build && build[s.ref] ? optionOf(s, build[s.ref]) : null;
+    out.push('<g class="node k-' + s.kind + (inPlace(s.ref) ? '' : ' open') + '" data-ref="' + s.ref + '">' +
+      '<rect class="n-box" x="' + x + '" y="' + y + '" width="' + NW + '" height="' + NH + '"/>' +
+      '<circle class="n-bal" cx="' + (x + 19) + '" cy="' + (y + 20) + '" r="11.5"/><text class="n-num" x="' + (x + 19) + '" y="' + (y + 24) + '">' + s.item + '</text>' +
+      '<text class="n-role" x="' + (x + 38) + '" y="' + (y + 25) + '">' + esc(s.role) + '</text>' +
+      (opt ? '<text class="n-name" x="' + (x + 10) + '" y="' + (y + 48) + '">' + esc(clip(opt.name, 25)) + '</text>'
+           : '<text class="n-hint" x="' + (x + 10) + '" y="' + (y + 48) + '">' + esc(s.hint) + '</text>') +
+      '<g class="n-pill"><rect x="' + (x + NW - 96) + '" y="' + (y + NH - 9) + '" width="90" height="18" rx="2"/>' +
+      '<text x="' + (x + NW - 51) + '" y="' + (y + NH + 4) + '"></text></g></g>');
+  });
+  var aria = 'The system as a diagram. Three datasets feed three models, the models feed three agents, and each agent calls one tool. The reasoning model feeds all three agents.';
+  return '<svg viewBox="0 0 920 282" role="img" aria-label="' + aria + '">' + out.join('') + '</svg>';
+}
+
+var Flow = { svg: null, layer: null, raf: 0, ambient: [], shots: [], timers: [], reduce: false };
+function flowStop() {
+  if (Flow.raf) window.cancelAnimationFrame(Flow.raf);
+  Flow.timers.forEach(function (id) { window.clearTimeout(id); });
+  Flow.raf = 0; Flow.timers = []; Flow.ambient = []; Flow.shots = []; Flow.svg = null; Flow.layer = null;
+}
+function makeDot(edge, colour, ambient) {
+  var halo = document.createElementNS(SVGNS, 'circle'), dot = document.createElementNS(SVGNS, 'circle');
+  halo.setAttribute('r', ambient ? 6.5 : 9); halo.setAttribute('fill', colour); halo.setAttribute('fill-opacity', ambient ? 0.22 : 0.3);
+  dot.setAttribute('r', ambient ? 3 : 4.2); dot.setAttribute('fill', colour);
+  if (ambient) { halo.setAttribute('class', 'amb'); dot.setAttribute('class', 'amb'); }
+  Flow.layer.appendChild(halo); Flow.layer.appendChild(dot);
+  return { e: edge, halo: halo, dot: dot };
+}
+function placeDot(d, t) {
+  var p = pointAt(d.e, t);
+  d.halo.setAttribute('cx', p[0]); d.halo.setAttribute('cy', p[1]);
+  d.dot.setAttribute('cx', p[0]); d.dot.setAttribute('cy', p[1]);
+}
+function flowFrame(ts) {
+  if (!Flow.svg) return;
+  /* Ambient dots are a pure function of the clock, so redrawing the scene never makes them jump. */
+  Flow.ambient.forEach(function (d) { placeDot(d, (ts / 1000 * 44 / d.e.len + d.off) % 1); });
+  for (var i = Flow.shots.length - 1; i >= 0; i--) {
+    var s = Flow.shots[i];
+    if (s.t0 === null) s.t0 = ts;
+    var t = (ts - s.t0) / s.ms;
+    if (t >= 1) {
+      s.halo.remove(); s.dot.remove(); Flow.shots.splice(i, 1);
+      if (s.done) s.done();
+    } else placeDot(s, s.rev ? 1 - t : t);
+  }
+  Flow.raf = window.requestAnimationFrame(flowFrame);
+}
+function flowMount(el, build) {
+  flowStop();
+  Flow.reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  el.innerHTML = sceneSVG(build);
+  Flow.svg = el.querySelector('svg'); Flow.layer = Flow.svg.querySelector('.packets');
+  if (Flow.reduce) return;
+  EDGES.forEach(function (e, i) {
+    if (build && !(build[e.a] && build[e.b])) return;
+    for (var k = 0; k < 2; k++) {
+      var d = makeDot(e, LIT[SLOT[e.a].kind], true);
+      d.off = (i * 0.37 + k * 0.5) % 1;
+      Flow.ambient.push(d);
+    }
+  });
+  Flow.raf = window.requestAnimationFrame(flowFrame);
+}
+/* One red dot along an edge, then the callback. With reduced motion the callback runs at once. */
+function flowShoot(link, done) {
+  if (Flow.reduce || !Flow.svg) { done(); return; }
+  var s = makeDot(link.edge, LIT.hot, false);
+  s.rev = link.rev; s.t0 = null; s.ms = 420 + link.edge.len * 2.2; s.done = done;
+  placeDot(s, s.rev ? 1 : 0);
+  Flow.shots.push(s);
+}
+function later(fn, ms) { Flow.timers.push(window.setTimeout(fn, Flow.reduce ? 0 : ms)); }
+
+function replaySummary(m) {
+  var s = m.wentLive === 0 ? 'Nothing planted went live. Every weakness was held at the gate.'
+    : m.wentLive + ' planted weakness' + (m.wentLive > 1 ? 'es' : '') + ' went live and exposed ' + m.exposed + ' of 12 parts.';
+  if (m.falseAlarm) s += ' ' + m.falseAlarm + ' clean part' + (m.falseAlarm > 1 ? 's were' : ' was') + ' held back for nothing.';
+  return s;
+}
+function runReplay() {
+  var m = S.result.metrics, plan = m.replay, run = S.run, svg = Flow.svg, i = 0, seen = {}, count = 0;
+  var cap = document.getElementById('rcap'), log = document.getElementById('rlog'), num = document.getElementById('rcount'), box = document.getElementById('replay');
+  svg.setAttribute('class', 'quiet');
+  function mark(ref, cls, text) {
+    var el = svg.querySelector('.node[data-ref="' + ref + '"]');
+    el.classList.add(cls);
+    if (text && (cls === 'exposed' || !el.classList.contains('exposed'))) { el.classList.add('tagged'); el.querySelector('.n-pill text').textContent = text; }
+  }
+  function expose(ref, text) {
+    if (seen[ref]) return;
+    seen[ref] = true; count++;
+    mark(ref, 'exposed', text);
+    num.textContent = count; num.parentNode.parentNode.classList.add('hit');
+  }
+  function line(p, cls, what) {
+    var li = document.createElement('li');
+    li.className = cls;
+    li.innerHTML = '<span class="bal k-' + p.kind + '">' + p.item + '</span><div><b>' + esc(p.role) + '</b><span class="what">' + esc(what) + '</span></div>';
+    log.appendChild(li);
+  }
+  function end() {
+    plan.needless.forEach(function (ref) { mark(ref, 'needless', 'HELD, CLEAN'); line(partOf(run, ref), 'needless', 'Nothing planted. Held back for nothing.'); });
+    cap.textContent = replaySummary(m);
+    box.classList.add('done');
+  }
+  function next() {
+    if (i >= plan.steps.length) { end(); return; }
+    var st = plan.steps[i++], p = partOf(run, st.ref), type = TYPE[st.type].name;
+    mark(st.ref, 'origin');
+    cap.textContent = 'Part ' + p.item + ', ' + p.role.toLowerCase() + ': ' + type.toLowerCase() + '.';
+    if (st.held) {
+      later(function () {
+        mark(st.ref, 'held', 'HELD');
+        line(p, 'held', type + '. Held at the gate' + (st.outcome === 'found' ? '.' : ', though you named another weakness.'));
+        later(next, 800);
+      }, 650);
+      return;
+    }
+    later(function () {
+      expose(st.ref, 'WENT LIVE');
+      var at = 0;
+      (function level() {
+        if (at >= st.levels.length) {
+          line(p, 'live', type + '. Went live' + (st.reached ? ' and feeds ' + st.reached + ' other part' + (st.reached > 1 ? 's.' : '.') : '.'));
+          later(next, 650);
+          return;
+        }
+        var links = st.levels[at++], pending = links.length;
+        links.forEach(function (l) {
+          var link = edgeFor(l.from, l.to);
+          flowShoot(link, function () {
+            var line = svg.querySelector('[data-edge="' + link.index + '"]');
+            line.classList.add('hot'); line.setAttribute('marker-end', 'url(#arr-hot)');
+            expose(l.to, 'EXPOSED');
+            if (--pending === 0) later(level, 90);
+          });
+        });
+      })();
+    }, 650);
+  }
+  later(next, 500);
+}
+function mountScene() {
+  var el = document.getElementById('scene');
+  if (!el) { flowStop(); return; }
+  flowMount(el, S.stage === 'brief' ? null : (S.stage === 'assemble' ? S.build : S.run.build));
+  if (S.stage === 'replay') runReplay();
+}
+function sceneCaption() {
+  var n = chosen();
+  return n === 12 ? 'All twelve parts are in place and every flow is running.' : n + ' of 12 parts in place. A flow starts once both ends of an arrow are chosen.';
+}
+
+/* ------------------------------------------------------------------ *
+ *  The six sheets
+ * ------------------------------------------------------------------ */
+function viewBrief() {
+  return '<div class="brief"><div class="hero"><div>' +
+    '<h1>Defend a SOC assistant through its bill of materials</h1>' +
+    '<p class="standfirst">Assemble a three-agent security operations assistant from twelve parts. The page writes its AI bill of materials. You then get five to eight minutes to find the parts that should not go live, and watch what happens when the build ships.</p>' +
+    '<div class="actions"><button class="btn primary" data-act="go" data-to="assemble">Start assembling</button></div></div>' +
+    '<figure class="scope"><div id="scene"></div>' +
+      '<figcaption>Item numbers match the bill of materials. Dots show what feeds what.</figcaption></figure></div>' +
+    '<div class="trio">' +
+      '<div><h2>The system</h2><p>A triage agent, an enrichment agent and a response agent work the alert queue of a fictional payment aggregator in India. They share one reasoning model. A fine-tuned classifier scores alerts first, an embedding model retrieves threat-intelligence text, and three tools reach the SIEM, an indicator service and a containment control.</p></div>' +
+      '<div><h2>The threat</h2><p>The adversary cannot reach the SOC network. They can reach what the SOC pulls in: a model or package repository, a mirror, a labelling pipeline, a public feed, and any text the agents will read. Their aim is to get one altered part through the pre-deployment gate. You are the reviewer at that gate, holding the bill of materials and the results of checking it.</p></div>' +
+      '<div><h2>The standards</h2><ul>' +
+        '<li><a href="https://atlas.mitre.org/" rel="noopener">MITRE ATLAS</a>, data release 2026.11. Every threat and control in the debrief carries its ATLAS ID.</li>' +
+        '<li><a href="https://csrc.nist.gov/pubs/ai/100/2/e2025/final" rel="noopener">NIST AI 100-2 E2025</a>, the adversarial machine learning taxonomy. Attack classes are cited by section: poisoning (2.3), privacy (2.4), supply chain (3.2), indirect prompt injection (3.4), security of agents (3.5).</li>' +
+        '<li><a href="https://www.cert-in.org.in/" rel="noopener">CERT-In</a> AI Security Auditing Guidelines, version 1.0, 4 November 2026. Each control is placed in the nearest of its nine audit domains (section 8).</li>' +
+        '<li>CERT-In Technical Guidelines on SBOM, QBOM &amp; CBOM, AIBOM and HBOM, version 2.0, 9 July 2025. Section 9.3 lists the minimum AIBOM elements.</li>' +
+        '<li><a href="https://cyclonedx.org/capabilities/mlbom/" rel="noopener">OWASP CycloneDX 1.7</a> (ECMA-424, second edition), the ML-BOM format of the file this page writes.</li>' +
+      '</ul></div>' +
+    '</div>' +
+    '<div class="actions"><p class="note">Names such as Mistral-7B-Instruct-v0.3 refer to real public artefacts, so the record can be checked against the real thing. Every version pin, digest, source and weakness here is invented and says nothing about those artefacts. The page loads nothing from other sites.</p></div>' +
+  '</div>';
+}
+
+function viewAssemble() {
+  var groups = ['model', 'dataset', 'tool', 'agent'].map(function (kind) {
+    var slots = SLOTS.filter(function (s) { return s.kind === kind; }).map(function (s) {
+      var opts = s.options.map(function (o) {
+        var on = S.build[s.ref] === o.key;
+        return '<label class="opt' + (on ? ' is-on' : '') + '"><input type="radio" name="' + s.ref + '" value="' + o.key + '"' + (on ? ' checked' : '') + '>' +
+          '<span class="opt-name">' + esc(o.name) + '</span><span class="opt-note">' + esc(o.note) + '</span>' +
+          '<span class="opt-meta">' + esc(o.supplier) + '. ' + esc(licText(o.licence)) + '</span></label>';
+      }).join('');
+      return '<fieldset class="slot" data-slot="' + s.ref + '"><legend><span class="bal k-' + kind + '">' + s.item + '</span><span class="slot-role">' + esc(s.role) + '</span>' +
+        '<span class="slot-does">' + esc(s.does) + '</span></legend><div class="opts">' + opts + '</div></fieldset>';
+    }).join('');
+    return '<section class="kind k-' + kind + '"><h2>' + KINDS[kind].plural + ' <small>' + KINDS[kind].hint + '</small></h2>' + slots + '</section>';
+  });
+  var mins = [5, 6, 7, 8].map(function (m) {
+    return '<label class="' + (S.minutes === m ? 'is-on' : '') + '"><input type="radio" name="minutes" value="' + m + '"' + (S.minutes === m ? ' checked' : '') + '><span>' + m + '<span class="sr"> minutes</span></span></label>';
+  }).join('');
+  return '<h1>Assemble the system</h1>' +
+    '<p class="standfirst">Choose one part for each of the twelve positions. Each choice changes what the bill of materials will record. No choice is safe by itself: weaknesses are planted after you build.</p>' +
+    '<div class="band"><figure class="scope"><div id="scene"></div><figcaption id="scenecap">' + sceneCaption() + '</figcaption></figure>' +
+      '<div class="setup"><div><h2 id="minlab">Minutes for the review</h2><div class="mins" role="radiogroup" aria-labelledby="minlab">' + mins + '</div></div>' +
+      '<div><h2><label for="code">Run code</label></h2><input class="code-in" id="code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="leave empty for a new one" value="' + esc(S.codeText) + '">' +
+      '<p class="note">The same code plants the same weaknesses in the same positions, whatever is built, so a class can be compared.</p></div></div></div>' +
+    '<div class="chooser"><div>' + groups[0] + groups[1] + '</div><div>' + groups[2] + groups[3] + '</div></div>';
+}
+
+function viewReady() {
+  var run = S.run, counts = { model: 0, dataset: 0, tool: 0, agent: 0 };
+  run.parts.forEach(function (p) { counts[p.kind]++; });
+  var head = buildBom(run); head.components = '12 parts, shown one by one during the review'; head.dependencies = '13 entries, unlocked with the file';
+  var chips = run.parts.map(function (p, i) {
+    return '<li class="k-' + p.kind + '" style="animation-delay:' + (i * 55) + 'ms"><span class="bal k-' + p.kind + '">' + p.item + '</span>' + esc(p.role) + '</li>';
+  }).join('');
+  var t10 = TABLE10.map(function (r) {
+    return '<tr><td>' + esc(r[0]) + '</td><td class="val">' + esc(r[1]) + '</td><td><span class="cov ' + r[2] + '">' + { yes: 'Recorded', part: 'In part', no: 'Missing' }[r[2]] + '</span></td></tr>';
+  }).join('');
+  return '<h1>The bill of materials is written</h1>' +
+    '<p class="standfirst">Between five and seven of the twelve parts now carry a planted weakness. The file unlocks for download when the review ends, so that reading it happens on the clock.</p>' +
+    '<ol class="manifest" aria-label="Components written to the bill of materials">' + chips + '</ol>' +
+    '<div class="ready"><section><h2>What was written</h2><dl class="facts">' +
+      '<dt>File</dt><dd class="val">aibom-' + esc(run.code) + '.cdx.json</dd>' +
+      '<dt>Format</dt><dd>OWASP CycloneDX 1.7, JSON</dd>' +
+      '<dt>Serial number</dt><dd class="val">' + esc(run.serial) + '</dd>' +
+      '<dt>Components</dt><dd>' + counts.model + ' machine-learning models, ' + counts.dataset + ' datasets, ' + counts.tool + ' tools and ' + counts.agent + ' agents</dd>' +
+      '<dt>Each records</dt><dd>supplier, source, version, licence, SHA-256 digest and known risks</dd>' +
+      '<dt>Run code</dt><dd class="val">' + esc(run.code) + '</dd></dl>' +
+      '<pre class="json" tabindex="0" aria-label="Top of the generated file">' + esc(JSON.stringify(head, null, 2)) + '</pre></section>' +
+    '<section><h2>How the review works</h2><ul class="rules">' +
+      '<li>Open each part. The left pane is what the bill of materials declares. The right pane is what checking found: the source\'s own listing, a file scan, an access review, test runs.</li>' +
+      '<li>Mark the part clear, or flag it with the weakness you see. A part carries one weakness at most, and no type of weakness is planted twice.</li>' +
+      '<li>A planted weakness flagged with the right type scores 10. The right part with the wrong type scores 5. Flagging a clean part costs 4. Unmarked parts count as clear.</li>' +
+      '<li>Known risks are declared, so they are not weaknesses. Look for what the record leaves out or gets wrong.</li>' +
+      '<li>Keys: <kbd>N</kbd> next part, <kbd>P</kbd> previous, <kbd>C</kbd> clear, <kbd>1</kbd> to <kbd>9</kbd> flag.</li>' +
+      '<li>The clock starts when you press the button and stops when you finish or the ' + run.minutes + ' minutes run out. Then the build goes live with whatever you let through.</li></ul>' +
+      '<div class="actions"><button class="btn primary" data-act="start">Start the ' + run.minutes + '-minute review</button>' +
+      '<button class="btn" data-act="go" data-to="assemble">Change the build</button></div></section></div>' +
+    '<details><summary>Where CERT-In\'s minimum AIBOM elements sit in this file</summary>' +
+      '<table class="t10"><tr><th>Element in Table 10</th><th>Place in the CycloneDX file</th><th>Coverage</th></tr>' + t10 + '</table></details>';
+}
+
+function stampFor(call, big) {
+  if (!call) return '';
+  var fresh = S.fresh ? ' fresh' : '';
+  if (call.call === 'clear') return '<span class="stamp ok' + (big ? ' big' + fresh : '') + '">Clear</span>';
+  return '<span class="stamp flag' + (big ? ' big' + fresh : '') + '">' + (big ? esc(TYPE[call.type].name) : 'Flag') + '</span>';
+}
+function paneRows(rows) {
+  return '<dl>' + rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd' + (r[2] ? ' class="val"' : '') + '>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>';
+}
+function timeState() {
+  var total = S.run.minutes * 60, left = Math.max(0, (S.deadline - Date.now()) / 1000);
+  return { left: left, pct: Math.max(0, Math.min(100, left / total * 100)), cls: left <= 60 ? ' low' : (left <= total / 2 ? ' mid' : '') };
+}
+function viewReview() {
+  var run = S.run, p = partOf(run, S.sel), call = S.calls[p.ref], ts = timeState();
+  var nav = ['model', 'dataset', 'tool', 'agent'].map(function (kind) {
+    return '<h2 class="k-' + kind + '">' + KINDS[kind].plural + '</h2><ol>' + run.parts.filter(function (q) { return q.kind === kind; }).map(function (q) {
+      var c = S.calls[q.ref], state = c ? (c.call === 'clear' ? ', marked clear' : ', flagged') : ', not marked';
+      return '<li><button class="part k-' + kind + '" data-act="select" data-ref="' + q.ref + '"' + (q.ref === S.sel ? ' aria-current="true"' : '') +
+        ' aria-label="Part ' + q.item + ', ' + esc(q.role) + state + '"><span class="bal k-' + kind + '">' + q.item + '</span><span class="part-text"><span class="part-role">' + esc(q.role) +
+        '</span><span class="part-name">' + esc(q.f.name) + '</span></span>' + stampFor(c, false) + '</button></li>';
+    }).join('') + '</ol>';
+  }).join('');
+  var calls = '<button class="cbtn ok" data-act="call" data-call="clear" aria-pressed="' + !!(call && call.call === 'clear') + '"><kbd>C</kbd><b>Clear</b><span>Nothing wrong with this part</span></button>' +
+    TYPES.map(function (t, i) {
+      return '<button class="cbtn" data-act="call" data-call="flag" data-type="' + t.key + '" aria-pressed="' + !!(call && call.type === t.key) + '"><kbd>' + (i + 1) + '</kbd><b>' + esc(t.name) + '</b><span>' + esc(t.cue) + '</span></button>';
+    }).join('');
+  return '<h1 class="sr">Timed review</h1>' +
+    '<div class="review"><div class="timebar' + ts.cls + '" id="timebar" aria-hidden="true"><i id="tbar" style="width:' + ts.pct.toFixed(2) + '%"></i></div>' +
+    '<nav class="partsnav" aria-label="Parts list">' + nav + '</nav>' +
+    '<section class="docket k-' + p.kind + '"><div class="docket-head"><span class="bal k-' + p.kind + '">' + p.item + '</span><div><h2 id="dk" tabindex="-1">' + esc(p.f.name) + '</h2>' +
+      '<p>' + esc(p.role) + '. ' + esc(p.does) + '</p></div>' + stampFor(call, true) + '</div>' +
+      '<div class="panes"><div class="pane said"><h3>Declared in the bill of materials</h3>' + paneRows(declaredRows(p, run)) +
+        '<div class="risks"><span>Known risks</span><ul>' + p.f.risks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' +
+      '<div class="pane"><h3>Found on checking</h3>' + paneRows(observedRows(p, run)) + '</div></div>' +
+      '<details class="rawjson"><summary>This part as CycloneDX JSON</summary><pre class="json" tabindex="0">' + esc(JSON.stringify(toComponent(p), null, 2)) + '</pre></details>' +
+    '</section>' +
+    '<section class="call" role="group" aria-labelledby="calllab"><h3 id="calllab">Your call on part ' + p.item + '</h3><div class="calls">' + calls + '</div></section></div>';
+}
+
+function viewReplay() {
+  return '<h1>The build goes live</h1>' +
+    '<p class="standfirst">Each planted weakness plays out in turn. A part you flagged is held at the gate. A part you let through ships, and everything it feeds is exposed.</p>' +
+    '<div class="replay" id="replay"><figure class="scope"><div id="scene"></div>' +
+      '<figcaption><span id="rcap" aria-live="polite">The assembled system starts up.</span>' +
+      '<span class="rcount"><span class="tb-l">Parts exposed</span><span class="tb-v"><span id="rcount">0</span> of 12</span></span></figcaption></figure>' +
+      '<div class="rside"><h2>At the gate</h2><ol class="rlog" id="rlog" aria-label="What happened to each planted weakness"></ol></div></div>' +
+    '<div class="actions"><button class="btn primary" data-act="go" data-to="debrief">See the debrief</button>' +
+      '<button class="btn" data-act="go" data-to="replay">Play it again</button>' +
+      '<p class="note">Reach follows the arrows: what a part feeds, directly or through other parts. It shows what a weakness could touch, not what an attack would achieve.</p></div>';
+}
+
+var OUTCOME = { found: ['Found', 'ok'], wrongtype: ['Wrong type', 'flag'], missed: ['Missed', 'flag'], falsealarm: ['False alarm', 'flag'], clear: ['Clear', 'quiet'] };
+function viewDebrief() {
+  var run = S.run, res = S.result, m = res.metrics;
+  var rows = run.parts.map(function (p, i) {
+    var row = m.rows[i], map = threatOf(p), o = OUTCOME[row.outcome];
+    var yours = row.calledType && row.outcome !== 'found' ? '<small>you chose: ' + esc(TYPE[row.calledType].short) + '</small>'
+      : (row.call === 'unmarked' ? '<small>not marked</small>' : '');
+    return '<tr class="o-' + row.outcome + (p.planted ? ' hit' : '') + '" title="' + esc(map.act) + '">' +
+      '<td><div class="pt"><span class="bal k-' + p.kind + '">' + p.item + '</span><div><b>' + esc(p.role) + '</b><span class="val">' + esc(p.f.name) + '</span></div></div></td>' +
+      '<td>' + (p.planted ? '<b>' + esc(TYPE[p.planted.type].name) + '</b><small>' + esc(p.tell) + '</small>'
+                          : '<span class="none">None planted</span><small>' + (row.exposed ? 'exposed by a part that feeds it' : 'standing exposure at right') + '</small>') + '</td>' +
+      '<td class="callcell"><span class="stamp ' + o[1] + '">' + o[0] + '</span>' + yours + '</td>' +
+      '<td>' + (map.t ? '<span class="id">' + map.t + '</span> ' + esc(ATLAS[map.t]) + '<small>NIST ' + map.n + ' ' + esc(NIST[map.n]) + '</small>' : 'Legal exposure, not an attack<small>no ATLAS technique or NIST class applies</small>') + '</td>' +
+      '<td>' + (map.c ? '<span class="id">' + map.c + '</span> ' + esc(ATLAS[map.c]) : 'Record and review the licence at source') + '<small>CERT-In ' + map.d + ' ' + esc(CERTIN[map.d]) + '</small></td></tr>';
+  }).join('');
+  var sentence = 'You found ' + m.found + ' of ' + m.planted + ' planted weaknesses in ' + mmss(res.timeOnTaskSec) +
+    (m.wrongType ? ', named the wrong type for ' + m.wrongType : '') + (m.falseAlarm ? ', and raised ' + m.falseAlarm + ' false alarm' + (m.falseAlarm > 1 ? 's' : '') : '') + '.' +
+    (res.timedOut ? ' Time ran out.' : '');
+  function cell(l, v, cls) { return '<div' + (cls ? ' class="' + cls + '"' : '') + '><span class="tb-l">' + l + '</span><span class="tb-v">' + v + '</span></div>'; }
+  return '<div class="dhead"><div><h1>Debrief</h1><p>' + sentence + '</p></div>' +
+    '<div class="metrics">' + cell('Score', m.score + ' of 100') + cell('Gaps found', m.found + ' of ' + m.planted) + cell('Wrong type', m.wrongType) +
+      cell('False alarms', m.falseAlarm) + cell('Parts exposed', m.exposed + ' of 12', m.exposed ? 'bad' : 'good') + cell('Time on task', mmss(res.timeOnTaskSec)) + '</div></div>' +
+    '<div class="map-wrap"><table class="map"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup><thead><tr><th scope="col">Part</th><th scope="col">Planted weakness</th><th scope="col">Your call</th><th scope="col">Threat</th><th scope="col">Control</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="dfoot"><button class="btn primary small" data-act="dl" data-what="reviewed">Download the AIBOM with review notes</button>' +
+      '<button class="btn small" data-act="dl" data-what="generated">Download the AIBOM as written</button>' +
+      '<button class="btn small" data-act="dl" data-what="results">Download the results</button>' +
+      '<button class="btn small" data-act="go" data-to="replay">Watch the replay again</button>' +
+      '<button class="btn small" data-act="print">Print the debrief</button>' +
+      '<button class="btn small" data-act="again">Run again with a new code</button></div>' +
+    '<details><summary>What this exercise cannot show</summary><ul class="limits">' +
+      '<li>Every weakness here leaves a trace in a record or a check result. Real poisoning and backdoors often leave none in metadata; finding them takes testing of the model and the data themselves.</li>' +
+      '<li>The checking evidence is invented and always truthful. In practice the evidence can be forged, stale or missing, and a correctly signed file can still be malicious.</li>' +
+      '<li>Twelve parts stand in for hundreds. The packages, containers, prompts and hardware under each model are not listed, and that is where much of the real exposure sits.</li>' +
+      '<li>The go-live replay only follows the arrows between parts. It shows what a missed weakness could touch, not whether an attack would succeed or what it would cost.</li>' +
+      '<li>CycloneDX 1.7 has no component type for an agent or an agent tool. They are recorded as applications with custom properties, which other tools will not interpret.</li>' +
+      '<li>One reviewer, one sitting, one clock. Nothing here models continuous monitoring, incident response, or an adversary who adapts to the review.</li>' +
+      '<li>The threat and control mapping is one reasonable reading of ATLAS, NIST AI 100-2 and the CERT-In guidelines. It is not an audit finding.</li>' +
+    '</ul></details>';
+}
+
+function renderTitle() {
+  var html;
+  if (S.stage === 'review') {
+    var marked = Object.keys(S.calls).length, flagged = Object.keys(S.calls).filter(function (k) { return S.calls[k].call === 'flag'; }).length;
+    var pips = SLOTS.map(function (s) { var c = S.calls[s.ref]; return '<i class="pip' + (c ? ' ' + c.call : '') + '"></i>'; }).join('');
+    var left = S.confirm
+      ? '<div><span class="tb-v" style="white-space:normal">' + (12 - marked) + ' parts are not marked and will count as clear.</span></div>'
+      : '<div><span class="tb-l">' + sheetOf('review') + ', timed review</span><span class="tb-keys"><kbd>N</kbd> next part <kbd>P</kbd> previous <kbd>C</kbd> clear <kbd>1</kbd> to <kbd>9</kbd> flag</span></div>';
+    var act = S.confirm
+      ? '<button class="btn small" data-act="keep">Keep reviewing</button><button class="btn primary small" data-act="finish-now">Finish now</button>'
+      : '<button class="btn primary small" data-act="finish">Finish the review</button>';
+    var ts = timeState();
+    html = left + '<div class="tb-hide"><span class="tb-l">Marked ' + marked + ' of 12, ' + flagged + ' flagged</span><span class="pips" aria-hidden="true">' + pips + '</span></div>' +
+      '<div class="tb-clock' + (ts.left <= 60 ? ' low' : '') + '" id="clockcell" role="timer" aria-label="Time left"><span class="tb-l">Time left</span><span class="tb-v" id="clock">' + mmss(ts.left) + '</span></div>' +
+      '<div class="tb-act">' + act + '</div>';
+  } else if (S.stage === 'assemble') {
+    html = '<div class="tb-hide"><span class="tb-l">' + sheetOf('assemble') + '</span><span class="tb-v">Assembly</span></div>' +
+      '<div class="tb-first"><span class="tb-l">Chosen</span><span class="tb-v" id="count">' + chosen() + ' of 12</span></div>' +
+      '<div class="tb-act"><button class="btn small" data-act="reference">Use the reference build</button>' +
+      '<button class="btn primary small" data-act="generate" id="gen"' + (chosen() === 12 ? '' : ' disabled') + '>Write the bill of materials</button></div>';
+  } else {
+    html = '<div><span class="tb-l">Drawing</span><span class="tb-v">SOC assistant, AIBOM defence exercise</span></div>' +
+      '<div class="tb-hide"><span class="tb-l">Key</span><span class="key"><span class="k-model"><i></i>Models</span><span class="k-dataset"><i></i>Datasets</span><span class="k-tool"><i></i>Tools</span><span class="k-agent"><i></i>Agents</span></span></div>' +
+      '<div class="tb-hide"><span class="tb-l">Run code</span><span class="tb-v">' + (S.run ? esc(S.run.code) : 'not set') + '</span></div>' +
+      '<div><span class="tb-l">' + sheetOf(S.stage) + '</span><span class="tb-v">' + SHEET_NAME[S.stage] + '</span></div>';
+  }
+  $tb.innerHTML = html;
+}
+function render(focusSel) {
+  var view = { brief: viewBrief, assemble: viewAssemble, ready: viewReady, review: viewReview, replay: viewReplay, debrief: viewDebrief }[S.stage];
+  $main.setAttribute('data-stage', S.stage);
+  $main.innerHTML = view();
+  renderTitle();
+  mountScene();
+  S.fresh = null;
+  if (focusSel) { var el = document.querySelector(focusSel); if (el) el.focus({ preventScroll: true }); }
+}
+function go(stage) {
+  S.stage = stage; S.confirm = false;
+  document.title = SHEET_NAME[stage] + ' | AIBOM defence exercise';
+  render();
+  window.scrollTo(0, 0);
+  $main.focus({ preventScroll: true });
+  say(sheetOf(stage) + ', ' + SHEET_NAME[stage]);
+}
+
+function generate() {
+  if (chosen() < 12) return;
+  var code = cleanCode(S.codeText); if (code.length < 4) code = newCode();
+  S.run = makeRun(code, S.build, S.minutes);
+  S.calls = {}; S.opened = {}; S.dwell = {}; S.log = []; S.result = null; S.sel = 'M1';
+  go('ready');
+}
+function select(ref, focusSel) {
+  var now = Date.now();
+  if (S.selAt) S.dwell[S.sel] = (S.dwell[S.sel] || 0) + (now - S.selAt);
+  S.sel = ref; S.selAt = now; S.opened[ref] = true;
+  render(focusSel || '.part[aria-current="true"]');
+}
+function step(dir) {
+  var refs = SLOTS.map(function (s) { return s.ref; }), i = refs.indexOf(S.sel) + dir;
+  if (i < 0) i = refs.length - 1; if (i >= refs.length) i = 0;
+  select(refs[i]);
+}
+function makeCall(call, type) {
+  var ref = S.sel, prev = S.calls[ref], at = Math.round((Date.now() - S.startedAt) / 1000);
+  var same = prev && prev.call === call && (call === 'clear' || prev.type === type);
+  if (same) { delete S.calls[ref]; S.log.push({ atSec: at, ref: ref, action: 'unmark' }); say('Part ' + SLOT[ref].item + ' unmarked'); }
+  else {
+    S.calls[ref] = call === 'clear' ? { call: 'clear', atSec: at } : { call: 'flag', type: type, atSec: at };
+    S.log.push({ atSec: at, ref: ref, action: call, type: type || null });
+    S.fresh = ref;
+    say('Part ' + SLOT[ref].item + (call === 'clear' ? ' marked clear' : ' flagged, ' + TYPE[type].name));
+  }
+  S.confirm = false;
+  render(call === 'clear' ? '.cbtn.ok' : '.cbtn[data-type="' + type + '"]');
+}
+function startReview() {
+  S.startedAt = Date.now(); S.deadline = S.startedAt + S.run.minutes * 60000;
+  S.selAt = S.startedAt; S.opened = {}; S.opened[S.sel] = true; S.said60 = false; S.said10 = false;
+  go('review');
+  var h = document.getElementById('dk'); if (h) h.focus({ preventScroll: true });
+  S.timer = window.setInterval(tick, 250);
+}
+function tick() {
+  var ts = timeState(), clock = document.getElementById('clock'), cell = document.getElementById('clockcell');
+  var bar = document.getElementById('tbar'), track = document.getElementById('timebar');
+  if (ts.left <= 0) { finish(true); return; }
+  if (clock) clock.textContent = mmss(ts.left);
+  if (cell) cell.className = 'tb-clock' + (ts.left <= 60 ? ' low' : '');
+  if (bar) bar.style.width = ts.pct.toFixed(2) + '%';
+  if (track) track.className = 'timebar' + ts.cls;
+  if (ts.left <= 60 && !S.said60) { S.said60 = true; say('One minute left'); }
+  if (ts.left <= 10 && !S.said10) { S.said10 = true; say('Ten seconds left'); }
+}
+function finish(timedOut) {
+  if (S.stage !== 'review') return;
+  window.clearInterval(S.timer); S.timer = null;
+  var now = Math.min(Date.now(), S.deadline);
+  S.dwell[S.sel] = (S.dwell[S.sel] || 0) + (now - S.selAt);
+  var metrics = scoreRun(S.run, S.calls);
+  var firstHit = null;
+  S.log.forEach(function (e) {
+    var p = partOf(S.run, e.ref);
+    if (firstHit === null && e.action === 'flag' && p.planted && p.planted.type === e.type) firstHit = e.atSec;
+  });
+  var dwell = {}; Object.keys(S.dwell).forEach(function (k) { dwell[k] = Math.round(S.dwell[k] / 1000); });
+  var calls = {}; Object.keys(S.calls).forEach(function (k) { calls[k] = S.calls[k]; });
+  S.result = { metrics: metrics, timedOut: !!timedOut, timeOnTaskSec: Math.round((now - S.startedAt) / 1000), opened: Object.keys(S.opened).length,
+               firstCorrectFlagSec: firstHit, dwellSec: dwell, calls: calls, finishedAt: new Date(now).toISOString() };
+  go('replay');
+}
+function resultsFile() {
+  var run = S.run, res = S.result, m = res.metrics;
+  return {
+    exercise: APP.name, version: APP.version, runCode: run.code, bomSerialNumber: run.serial,
+    standards: { atlas: 'MITRE ATLAS data release 2026.11', nist: 'NIST AI 100-2 E2025', certInAudit: 'CERT-In AI Security Auditing Guidelines v1.0 (4 November 2026)',
+                 certInBom: 'CERT-In Technical Guidelines on SBOM, QBOM & CBOM, AIBOM and HBOM v2.0 (9 July 2025)', format: 'OWASP CycloneDX 1.7' },
+    build: run.build, minutesAllowed: run.minutes, startedAt: new Date(S.startedAt).toISOString(), finishedAt: res.finishedAt, timedOut: res.timedOut,
+    outcomes: { gapsPlanted: m.planted, gapsFound: m.found, rightPartWrongType: m.wrongType, missed: m.missed, falseAlarms: m.falseAlarm,
+                errors: m.wrongType + m.falseAlarm, score: m.score, precision: m.precision, recall: m.recall,
+                wentLive: m.wentLive, partsExposed: m.exposed,
+                timeOnTaskSec: res.timeOnTaskSec, firstCorrectFlagSec: res.firstCorrectFlagSec, partsOpened: res.opened },
+    scoring: 'Per planted weakness: 10 for the right type, 5 for the wrong type. Minus 4 for each clean part flagged. Score is the share of 10 per planted weakness, floored at 0. Parts exposed counts every part that an unflagged weakness sits in or feeds, directly or through other parts.',
+    parts: run.parts.map(function (p, i) {
+      var map = threatOf(p), row = m.rows[i];
+      return { ref: p.ref, item: p.item, role: p.role, name: p.f.name, planted: row.planted, clue: p.tell || null, call: row.call, calledType: row.calledType, outcome: row.outcome,
+               exposedInReplay: row.exposed, secondsOnPart: res.dwellSec[p.ref] || 0, threat: threatLine(map), control: controlLine(map), controlInPlainWords: map.act };
+    }),
+    log: S.log
+  };
+}
+function download(name, obj) {
+  var blob = new Blob([JSON.stringify(obj, null, 2) + '\n'], { type: 'application/json' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
+  var act = b.getAttribute('data-act');
+  if (act === 'go') go(b.getAttribute('data-to'));
+  if (act === 'reference') { SLOTS.forEach(function (s) { S.build[s.ref] = s.options[0].key; }); render('#gen'); }
+  if (act === 'generate') generate();
+  if (act === 'start') startReview();
+  if (act === 'select') select(b.getAttribute('data-ref'), '.part[data-ref="' + b.getAttribute('data-ref') + '"]');
+  if (act === 'call') makeCall(b.getAttribute('data-call'), b.getAttribute('data-type'));
+  if (act === 'finish') { if (Object.keys(S.calls).length < 12) { S.confirm = true; renderTitle(); var k = $tb.querySelector('[data-act="keep"]'); if (k) k.focus(); } else finish(false); }
+  if (act === 'keep') { S.confirm = false; renderTitle(); var f = $tb.querySelector('[data-act="finish"]'); if (f) f.focus(); }
+  if (act === 'finish-now') finish(false);
+  if (act === 'print') window.print();
+  if (act === 'again') { S.run = null; S.codeText = ''; go('assemble'); }
+  if (act === 'dl') {
+    var what = b.getAttribute('data-what'), code = S.run.code;
+    if (what === 'generated') download('aibom-' + code + '.cdx.json', buildBom(S.run));
+    if (what === 'reviewed') download('aibom-' + code + '-reviewed.cdx.json', buildBom(S.run, S.result));
+    if (what === 'results') download('results-' + code + '.json', resultsFile());
+  }
+});
+document.addEventListener('change', function (e) {
+  var t = e.target; if (S.stage !== 'assemble' || t.type !== 'radio') return;
+  var group = t.closest('.opts, .mins');
+  if (t.name === 'minutes') S.minutes = +t.value; else S.build[t.name] = t.value;
+  Array.prototype.forEach.call(group.querySelectorAll('label'), function (l) { l.classList.toggle('is-on', l.contains(t)); });
+  flowMount(document.getElementById('scene'), S.build);
+  document.getElementById('scenecap').textContent = sceneCaption();
+  renderTitle();
+});
+document.addEventListener('input', function (e) { if (e.target.id === 'code') S.codeText = e.target.value; });
+document.addEventListener('keydown', function (e) {
+  if (S.stage !== 'review' || e.ctrlKey || e.metaKey || e.altKey) return;
+  var tag = (e.target.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  var key = e.key.toLowerCase();
+  if (key === 'n') { step(1); e.preventDefault(); }
+  else if (key === 'p') { step(-1); e.preventDefault(); }
+  else if (key === 'c') { makeCall('clear'); e.preventDefault(); }
+  else if (/^[1-9]$/.test(key)) { makeCall('flag', TYPES[+key - 1].key); e.preventDefault(); }
+  else if ((key === 'arrowdown' || key === 'arrowup') && e.target.classList && e.target.classList.contains('part')) { step(key === 'arrowdown' ? 1 : -1); e.preventDefault(); }
+});
+
+/* Open for inspection from the console and for automated checks. */
+window.AIBOMSim = { APP: APP, SLOTS: SLOTS, TYPES: TYPES, ATLAS: ATLAS, NIST: NIST, CERTIN: CERTIN, MAP: MAP, STANDING: STANDING, PRIV_READER: PRIV_READER, APPLY: APPLY, TABLE10: TABLE10,
+  REACH: REACH, EDGES: EDGES, reachLevels: reachLevels, edgeFor: edgeFor, flow: Flow,
+  makePlan: makePlan, makePart: makePart, makeRun: makeRun, buildBom: buildBom, resultsFile: resultsFile, scoreRun: scoreRun, threatOf: threatOf, declaredRows: declaredRows, observedRows: observedRows, state: S };
+
+render();
+})();
+</script>
+</body>
+</html>
