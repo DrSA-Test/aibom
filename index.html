@@ -1590,7 +1590,7 @@ function renderTitle() {
     var marked = Object.keys(S.calls).length, flagged = Object.keys(S.calls).filter(function (k) { return S.calls[k].call === 'flag'; }).length;
     var pips = SLOTS.map(function (s) { var c = S.calls[s.ref]; return '<i class="pip' + (c ? ' ' + c.call : '') + '"></i>'; }).join('');
     var left = S.confirm
-      ? '<div><span class="tb-v" style="white-space:normal">' + (12 - marked) + ' parts are not marked and will count as clear.</span></div>'
+      ? '<div><span class="tb-v" style="white-space:normal">' + (12 - marked === 1 ? '1 part is' : (12 - marked) + ' parts are') + ' not marked and will count as clear.</span></div>'
       : '<div><span class="tb-l">' + sheetOf('review') + ', timed review</span><span class="tb-keys"><kbd>N</kbd> next part <kbd>P</kbd> previous <kbd>C</kbd> clear <kbd>1</kbd> to <kbd>9</kbd> flag</span></div>';
     var act = S.confirm
       ? '<button class="btn small" data-act="keep">Keep reviewing</button><button class="btn primary small" data-act="finish-now">Finish now</button>'
